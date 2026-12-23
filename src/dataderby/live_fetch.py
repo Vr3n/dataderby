@@ -81,6 +81,9 @@ async (url) => {
 }
 """
 
+FEED_BOOTSTRAP_URL = "https://www.whoscored.com/"
+WHOSCORED_ORIGIN = "https://www.whoscored.com"
+
 
 class GateError(RuntimeError):
     """Raised when the live source returns a gate, 403 or 429 response."""
@@ -358,26 +361,49 @@ class LiveWhoScoredFetcher:
         self, url: str, *, dom_selector: str | None = None
     ) -> tuple[int | None, bytes]:
         """Capture one raw page, optionally waiting for a rendered DOM selector."""
-        status, raw, _headers = self._navigate(url, dom_selector=dom_selector)
+        try:
+            status, raw, _headers = self._navigate(url, dom_selector=dom_selector)
+        except Exception as exc:
+            raise RuntimeError(f"page capture failed: {type(exc).__name__}: {exc}") from exc
         detect_gate(status, raw)
         if status is not None and status >= 500:
             raise RuntimeError(f"HTTP {status} from WhoScored")
         return status, raw
+
+    def _ensure_source_origin(self, page: Any) -> None:
+        """Load a same-origin page when the browser session is still on about:blank.
+
+        In-page ``fetch`` only sends cookies and passes CORS from a WhoScored
+        document; calling it from a fresh ``about:blank`` page fails with
+        ``TypeError: Failed to fetch``.
+        """
+        current = str(getattr(page, "url", "") or "")
+        if current.startswith(WHOSCORED_ORIGIN):
+            return
+        status, raw, _headers = self._navigate(FEED_BOOTSTRAP_URL)
+        detect_gate(status, raw)
+        if status is not None and status >= 500:
+            raise RuntimeError(f"HTTP {status} from WhoScored")
 
     def fetch_feed_bytes(self, url: str) -> tuple[int | None, bytes]:
         """Fetch one season statistics feed in-page with same-origin credentials.
 
         Temporarily lets ``/statisticsfeed/`` requests past the route blocker so
         the page's own ``fetch`` sends cookies and XMLHttpRequest headers exactly
-        like the old live flow. Returns the HTTP status and UTF-8 encoded response
-        body, and raises ``GateError`` on 403/429 responses or gate markers.
+        like the old live flow. Bootstraps a same-origin page first when the
+        browser has not navigated to WhoScored yet. Returns the HTTP status and
+        UTF-8 encoded response body, and raises ``GateError`` on 403/429
+        responses or gate markers.
         """
         page = self._ensure_page()
+        self._ensure_source_origin(page)
         self._pace()
         self._allow_statistics_feed = True
         try:
             payload = page.evaluate(FEED_FETCH_SCRIPT, url)
             status, raw = self._decode_feed_response(payload)
+        except Exception as exc:
+            raise RuntimeError(f"in-page feed fetch failed: {type(exc).__name__}: {exc}") from exc
         finally:
             self._allow_statistics_feed = False
         detect_gate(status, raw)

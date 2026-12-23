@@ -11,7 +11,7 @@ operational state, DuckDB for analytics.
 > [`docs/reports/v1-production-implementation.md`](docs/reports/v1-production-implementation.md)).
 > Its child branch `feat/v1-live-adapter` adds the live Patchright match/standings
 > parsers, gzipped raw HTML Bronze landing, `dataderby process --live`, and
-> provider-priority declaration (140 tests green; 15/15 eval checks; see
+> provider-priority declaration (142 tests green; 15/15 eval checks; see
 > [`docs/reports/v1-live-adapter.md`](docs/reports/v1-live-adapter.md) and
 > [`docs/design/provider-priority.md`](docs/design/provider-priority.md)).
 > Its child branch `feat/v1-live-data` adds rich match-centre tables
@@ -19,8 +19,12 @@ operational state, DuckDB for analytics.
 > `whoscored_match.py` parser (see
 > [`docs/reports/v1-live-match-data.md`](docs/reports/v1-live-match-data.md)).
 > `feat/v1-season-capture` adds fixture discovery, standings capture and
-> season-feed Bronze checkpoints (140 tests; 15/15 eval checks; see
+> season-feed Bronze checkpoints (142 tests green; 15/15 eval checks; see
 > [`docs/reports/v1-season-capture.md`](docs/reports/v1-season-capture.md)).
+> The live December 2026 run parsed **73/73** Premier League + La Liga matches
+> (3,089 player rows, 115,100 events, 80 Bronze gzip files), captured both
+> standings tables and 5/6 season feeds, and recorded reliability gaps in
+> [`docs/reports/v1-live-december-run.md`](docs/reports/v1-live-december-run.md).
 > It adds multi-source team/player identity keys, explicit and implicit
 > lifecycle statecharts ([design](docs/design/v1-statecharts.md),
 > [ADR 0002](docs/adr/0002-multisource-identity-and-statecharts.md)), one

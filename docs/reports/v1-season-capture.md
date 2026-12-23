@@ -71,7 +71,7 @@ DuckDB.
 
 ```text
 $ uv run ruff format --check
-68 files already formatted
+69 files already formatted
 
 $ uv run ruff check
 All checks passed!
@@ -80,7 +80,7 @@ $ uv run mypy
 Success: no issues found in 36 source files
 
 $ uv run pytest -q
-140 passed
+142 passed
 
 $ uv run python -X utf8 scripts/eval_v1.py --out C:/Users/Viren/AppData/Local/Temp/opencode/v1_eval
 ... 15/15 checks passed ...
@@ -95,16 +95,19 @@ returned 33 with date-header kickoff estimates.
 
 ## Open items
 
-- **Live December EPL + La Liga run** is the next step using
-  `discover-fixtures` → `process --live` → `capture-standings` →
-  `capture-season`; results/reliability review will be recorded separately.
+- **Live December run is complete** (73 EPL + La Liga matches parsed, standings for
+  both leagues, 5 of 6 season feeds; La Liga team xG stayed `pending` after a
+  provider soft-404). See
+  [`v1-live-december-run.md`](v1-live-december-run.md) for counts, integrity
+  findings and production-reliability gaps.
 - **Feed season scope presets.** CLI takes explicit feed kind/field/filter/state
   and builds URL; running all 6 player xG states + team xG states is an operator
   loop over commands, not yet a single bulk command.
 - **No in-place retry marker for failed feed parse attempts count** beyond
   `fetched` checkpoint state; raw evidence is preserved for retry.
-- **Real live browser feed fetch** still requires operator smoke; offline tests
-  cover fake page/evaluate only.
+- **Retry/backoff on `GateError`** for capture commands is not implemented yet;
+  the live run exposed intermittent 200 soft-404 HTML on team-xG feeds which
+  gate detection rejected correctly but left pending for manual retry.
 
 ## Risks and mitigations
 

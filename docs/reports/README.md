@@ -28,7 +28,8 @@
 | [`repository-structure-hygiene.md`](repository-structure-hygiene.md) | Repository structure policy: research baseline, script allowlist gate, orphan-module ban, doc-link checks and removal protocol |
 | [`v1-live-match-data.md`](v1-live-match-data.md) | Live match data fidelity: details, deduplicated events, wide player match-centre stats, atomic upsert and offline parser/eval coverage |
 | [`v1-season-capture.md`](v1-season-capture.md) | Fixture discovery, standings capture, season-feed ingestion with gzipped Bronze and SQLite checkpoints, CLI commands and 15-check eval coverage |
-| [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, ten-act evolution timeline with animated Act 9 visuals and Act 10 eval dashboard, plain-English glossary, 27 interview Q&A cards, red flags and how to keep the book updated |
+| [`v1-live-december-run.md`](v1-live-december-run.md) | Live December 2026 run (73 EPL + La Liga matches): counts, integrity findings, capture/checkpoint results, reliability gaps and production mitigations |
+| [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, eleven-act evolution timeline with live December run evidence, plain-English glossary, interview Q&A cards, red flags and how to keep the book updated |
 | [`TEMPLATE.md`](TEMPLATE.md) | report template required by `AGENTS.md` |
 
 Pre-reset evidence lives in git history at commit `98c37b6` and in the

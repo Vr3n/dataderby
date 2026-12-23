@@ -26,11 +26,18 @@ class FakePage:
         result: Any = None,
         error: Exception | None = None,
         on_evaluate: Callable[[], None] | None = None,
+        url: str = "https://www.whoscored.com/Regions/252/Tournaments/2",
+        gateway_status: int = 200,
+        gateway_body: bytes = b"<html></html>",
     ) -> None:
         self.result = result
         self.error = error
         self.on_evaluate = on_evaluate
+        self.url = url
         self.calls: list[tuple[Any, Any]] = []
+        self.goto_calls: list[str] = []
+        self.gateway_status = gateway_status
+        self.gateway_body = gateway_body
 
     def evaluate(self, script: Any, url: Any) -> Any:
         """Capture the script and URL, then mimic Patchright evaluate."""
@@ -40,6 +47,26 @@ class FakePage:
         if self.error is not None:
             raise self.error
         return self.result
+
+    def goto(self, url: str, *, wait_until: str, timeout: int) -> Any:
+        """Record bootstrap navigation and move the fake page same-origin."""
+        self.goto_calls.append(url)
+        self.url = url
+
+        class _Response:
+            def __init__(self, status: int, body: bytes) -> None:
+                self.status = status
+                self.headers: dict[str, str] = {}
+                self._body = body
+
+            def body(self) -> bytes:
+                return self._body
+
+        return _Response(self.gateway_status, self.gateway_body)
+
+    def wait_for_timeout(self, ms: int) -> None:
+        """Accept the navigation settle wait without sleeping."""
+        return None
 
 
 class FakeRequest:
@@ -112,6 +139,33 @@ def test_fetch_feed_bytes_propagates_evaluate_errors_and_resets_flag() -> None:
     with pytest.raises(RuntimeError, match="page closed"):
         fetcher.fetch_feed_bytes(FEED_URL)
 
+    assert fetcher._allow_statistics_feed is False
+
+
+def test_fetch_feed_bytes_bootstraps_source_origin_from_blank_page() -> None:
+    fetcher = _fetcher()
+    page = FakePage(
+        url="about:blank",
+        result={"status": 200, "text": '{"ok": true}'},
+    )
+    fetcher._page = page
+
+    assert fetcher.fetch_feed_bytes(FEED_URL) == (200, b'{"ok": true}')
+    assert page.goto_calls == ["https://www.whoscored.com/"]
+    assert len(page.calls) == 1
+    assert fetcher._allow_statistics_feed is False
+
+
+def test_fetch_feed_bytes_rejects_gated_bootstrap_page() -> None:
+    fetcher = _fetcher()
+    page = FakePage(url="about:blank", gateway_status=403, gateway_body=b"denied")
+    fetcher._page = page
+
+    with pytest.raises(GateError) as exc_info:
+        fetcher.fetch_feed_bytes(FEED_URL)
+
+    assert exc_info.value.status_code == 403
+    assert page.calls == []
     assert fetcher._allow_statistics_feed is False
 
 
