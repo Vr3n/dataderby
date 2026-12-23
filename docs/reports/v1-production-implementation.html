@@ -471,7 +471,7 @@ td code{font-size:.84em}
 
         <div class="feynman">
           <div class="fcard"><span>1 · KEYS</span><p>Two libraries can both label a book <b>“42”</b>. Keep the library name on the label, then give each book its own internal shelf number.</p></div>
-          <div class="fcard"><span>2 · STATES</span><p>A job row carries <b>five stamps</b>. After a run, an observer reads times and counters to name the hidden wait — no new status columns.</p></div>
+          <div class="fcard"><span>2 · STATES</span><p>A job row stores only five statuses: <b>pending, in_progress, fetched, parsed, failed</b>. Two <code>pending</code> jobs can mean different things — one is due now, another is scheduled for 15:00. After each run, an observer derives these hidden phases from timestamps and counters instead of adding more status columns.</p></div>
           <div class="fcard"><span>3 · RECEIPT</span><p>Every worker run leaves <b>one JSON receipt</b>. Evals rebuild fresh databases and fail on any missing field or unexpected move.</p></div>
         </div>
 
@@ -703,7 +703,7 @@ td code{font-size:.84em}
           <div class="state-card failed"><b>failed</b><span>explicit status</span><div class="pill-row"><span class="pill">failed_match_timeout <b>1</b></span><span class="pill">failed_after_parse_attempts <b>1</b></span><span class="pill">failed_after_fetch_attempts <b>1</b></span><span class="pill off">failed_without_attempts <b>0 · unit test</b></span></div></div>
         </div>
         <p>One branch stays defensive: <code>failed_without_attempts</code> covers legacy or manually edited rows with no attempts recorded. No current <code>OpsStore</code> method produces it, so a direct unit test constructs a <code>Job</code> instead of fabricating a database row. The stale-lease boundary stays active at exactly 10 minutes; it becomes stale only when <code>now &gt; stale_at</code>.</p>
-        <div class="callout"><strong>Feynman summary</strong>The SQLite row keeps only five stamps. After the run, the observer reads timestamps and counters to say <em>why</em> a job is waiting, stale, retrying or out of attempts — without widening the status column.</div>
+        <div class="callout"><strong>Feynman summary</strong>The SQLite row stores only five statuses. After a run, the observer reads timestamps and counters to distinguish hidden phases — for example, <code>pending</code> and due now versus <code>pending</code> until 15:00, or a fresh lease versus a stale one — without adding more status columns.</div>
       </section>
 
       <section class="chapter" id="metrics" data-reveal>

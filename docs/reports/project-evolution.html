@@ -894,7 +894,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           </div>
           <div class="act9-fcard">
             <span>2 · STATES</span>
-            <p>A job row carries <b>five stamps</b>. After a run, an observer reads times and counters to name the hidden wait - no new status columns.</p>
+            <p>A job row stores only five statuses: <b>pending, in_progress, fetched, parsed, failed</b>. Two <code>pending</code> jobs can mean different things — one is due now, another is scheduled for 15:00. After each run, an observer derives these hidden phases from timestamps and counters instead of adding more status columns.</p>
           </div>
           <div class="act9-fcard">
             <span>3 · RECEIPT</span>
