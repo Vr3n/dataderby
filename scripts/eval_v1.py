@@ -488,40 +488,95 @@ def _eval_live_match_html() -> bytes:
         "periodCode": 7,
         "maxPeriod": 2,
         "ftScore": "2 : 1",
+        "htScore": "1 : 0",
         "elapsed": "FT",
         "expandedMaxMinute": 103,
+        "startDate": "2026-12-21",
+        "startTime": "2026-12-21T20:00:00",
+        "attendance": 40000,
+        "venueName": "Stamford Bridge",
+        "referee": {"officialId": 99, "name": "Referee One"},
         "home": {
             "teamId": 15,
             "name": "Chelsea",
+            "managerName": "Home Manager",
+            "formations": [{"formationName": "4-2-3-1"}],
             "players": [
                 {
                     "playerId": 102248,
                     "name": "Keeper",
+                    "shirtNo": 1,
+                    "position": "GK",
+                    "isFirstEleven": True,
                     "stats": {"passesTotal": {"1": 5}},
                 },
                 {
                     "playerId": 102249,
                     "name": "Shooter",
-                    "stats": {"shotsTotal": {"1": 2, "45": 1}},
+                    "shirtNo": 9,
+                    "position": "FW",
+                    "isFirstEleven": True,
+                    "stats": {
+                        "shotsTotal": {"1": 2, "45": 1},
+                        "passesTotal": {"1": 10},
+                        "passesAccurate": {"1": 8},
+                        "possession": {"1": 4},
+                    },
                 },
             ],
         },
         "away": {
             "teamId": 4,
             "name": "Aston Villa",
+            "managerName": "Away Manager",
+            "formations": [{"formationName": "4-4-2"}],
             "players": [
                 {
                     "playerId": 200001,
                     "name": "Away One",
+                    "shirtNo": 10,
+                    "position": "MF",
+                    "isFirstEleven": True,
                     "stats": {"shotsTotal": {"10": 1}},
                 },
                 {
                     "playerId": 200002,
                     "name": "Away Bench",
+                    "shirtNo": 20,
+                    "position": "FW",
                     "stats": {},
                 },
             ],
         },
+        "events": [
+            {
+                "id": 1,
+                "eventId": 101,
+                "minute": 10,
+                "expandedMinute": 10,
+                "second": 0,
+                "teamId": 15,
+                "playerId": 102249,
+                "relatedPlayerId": 102248,
+                "type": {"displayName": "Goal"},
+                "outcomeType": {"displayName": "Successful"},
+                "isGoal": True,
+                "isShot": True,
+                "x": 0.8,
+                "y": 0.4,
+            },
+            {
+                "id": 2,
+                "eventId": 102,
+                "minute": 12,
+                "expandedMinute": 12,
+                "second": 0,
+                "teamId": 4,
+                "playerId": 200001,
+                "type": {"displayName": "Card"},
+                "cardType": {"displayName": "Yellow"},
+            },
+        ],
     }
     return (
         "<!doctype html><html><body><script>window.matchCentreData : "
@@ -559,6 +614,9 @@ def run_live_match_parser_scenario(out_dir: Path) -> EvalCheck:
             and job.raw_path.endswith(".html.gz")
             and gzip.decompress(stored) == html
             and analytics.row_count("player_match_stats") == 4
+            and analytics.row_count("match_details") == 1
+            and analytics.row_count("match_events") == 2
+            and analytics.row_count("player_match_centre_stats") == 4
             and shots_row is not None
             and shots_row[0] == 3
         )
@@ -567,7 +625,10 @@ def run_live_match_parser_scenario(out_dir: Path) -> EvalCheck:
             passed=passed,
             detail=(
                 f"players={len(parsed_payload.players)}, raw_path={job.raw_path}, "
-                f"fact_rows={analytics.row_count('player_match_stats')}"
+                f"fact_rows={analytics.row_count('player_match_stats')}, "
+                f"details={analytics.row_count('match_details')}, "
+                f"events={analytics.row_count('match_events')}, "
+                f"centre_rows={analytics.row_count('player_match_centre_stats')}"
             ),
         )
     finally:

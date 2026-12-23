@@ -14,6 +14,10 @@ operational state, DuckDB for analytics.
 > provider-priority declaration (111 tests green; 13/13 eval checks; see
 > [`docs/reports/v1-live-adapter.md`](docs/reports/v1-live-adapter.md) and
 > [`docs/design/provider-priority.md`](docs/design/provider-priority.md)).
+> Its child branch `feat/v1-live-data` adds rich match-centre tables
+> (`match_details`, `match_events`, `player_match_centre_stats`) and the typed
+> `whoscored_match.py` parser (see
+> [`docs/reports/v1-live-match-data.md`](docs/reports/v1-live-match-data.md)).
 > It adds multi-source team/player identity keys, explicit and implicit
 > lifecycle statecharts ([design](docs/design/v1-statecharts.md),
 > [ADR 0002](docs/adr/0002-multisource-identity-and-statecharts.md)), one

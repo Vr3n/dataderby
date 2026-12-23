@@ -29,6 +29,7 @@ from dataderby.models import MatchPayload
 from dataderby.ops import Job, OpsStore
 from dataderby.settings import Settings
 from dataderby.timeutil import to_iso, utc_now
+from dataderby.whoscored_match import ParsedMatchCentre, parse_live_match_page
 from dataderby.whoscored_parse import parse_live_match_html
 
 FetchKind = Literal["valid", "not_finished", "retryable", "failed"]
@@ -230,16 +231,19 @@ def _parse_and_commit(
     try:
         if job.raw_path is None or job.raw_sha256 is None:
             raise ValueError("fetched job has no raw artifact metadata")
+        raw_sha256 = job.raw_sha256
         raw_file = resolve_raw_path(settings.data_dir, job.raw_path)
-        raw = read_raw(raw_file, expected_sha256=job.raw_sha256)
-        if job.raw_path.endswith(".html.gz"):
-            parsed = parse_live_match_html(
-                gzip.decompress(raw), expected_match_id=job.whoscored_match_id
+        raw = read_raw(raw_file, expected_sha256=raw_sha256)
+        live_parsed: ParsedMatchCentre | None = None
+        parsed_payload: MatchPayload | None = None
+        if job.raw_path.endswith(".html.gz") or job.raw_path.endswith(".html"):
+            raw_html = gzip.decompress(raw) if job.raw_path.endswith(".html.gz") else raw
+            live_parsed = parse_live_match_page(
+                raw_html,
+                expected_match_id=job.whoscored_match_id,
             )
-        elif job.raw_path.endswith(".html"):
-            parsed = parse_live_match_html(raw, expected_match_id=job.whoscored_match_id)
         else:
-            parsed = parse_payload(raw, expected_match_id=job.whoscored_match_id)
+            parsed_payload = parse_payload(raw, expected_match_id=job.whoscored_match_id)
     except Exception as exc:
         if _is_transient_parse_error(exc):
             return _retry_or_fail_parse(
@@ -262,7 +266,11 @@ def _parse_and_commit(
         )
 
     try:
-        counts = analytics.upsert_match(parsed, raw_sha256=job.raw_sha256, now=now)
+        if live_parsed is not None:
+            counts = analytics.upsert_live_match(live_parsed, raw_sha256=raw_sha256, now=now)
+        else:
+            assert parsed_payload is not None
+            counts = analytics.upsert_match(parsed_payload, raw_sha256=raw_sha256, now=now)
     except Exception as exc:
         if _is_transient_parse_error(exc):
             return _retry_or_fail_parse(
