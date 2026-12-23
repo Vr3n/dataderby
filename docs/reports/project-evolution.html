@@ -509,11 +509,11 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           </div>
           <div class="hero-badges" aria-label="Status badges">
             <span class="tag live">● Live verified</span>
-            <span class="tag good">94 tests green</span>
+            <span class="tag good">105 tests green</span>
             <span class="tag bronze">16 Bronze gzip files</span>
             <span class="tag duck">SQLite + DuckDB</span>
             <span class="tag live">V1 production core</span>
-            <span class="tag good">11/11 eval checks</span>
+            <span class="tag good">13/13 eval checks</span>
           </div>
         </div>
         <div class="hero-stats">
@@ -547,7 +547,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <div class="tl-step" style="--ch-color:var(--bad)"><span class="t">ACT 7</span><b>Surprises</b><span>Five real bugs &amp; fixes.</span></div>
           <div class="tl-step" style="--ch-color:var(--good)"><span class="t">ACT 8</span><b>Lock in</b><span>Rerun, verify, ask sign-off.</span></div>
           <div class="tl-step" style="--ch-color:var(--duck)"><span class="t">ACT 9</span><b>V1 core</b><span>Identity, statecharts, metrics, evals.</span></div>
-          <div class="tl-step" style="--ch-color:var(--sofa)"><span class="t">ACT 10</span><b>Evals</b><span>11 checks · one JSON report.</span></div>
+          <div class="tl-step" style="--ch-color:var(--sofa)"><span class="t">ACT 10</span><b>Evals</b><span>13 checks · one JSON report.</span></div>
         </div>
       </section>
 
@@ -884,7 +884,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <h2>Make the invisible rules visible</h2>
             <p class="lede">Every V1 run now rests on three plain ideas. Keys keep sources apart, an observer names hidden waits without adding statuses, and one JSON receipt makes the run checkable.</p>
           </div>
-          <div class="ch-facts"><span class="tag good">94 tests green</span><span class="tag good">all_passed = true</span><span class="tag duck">11/11 eval checks</span><span class="tag bronze">ADR 0002</span></div>
+          <div class="ch-facts"><span class="tag good">105 tests green</span><span class="tag good">all_passed = true</span><span class="tag duck">13/13 eval checks</span><span class="tag bronze">ADR 0002</span></div>
         </header>
 
         <div class="act9-feynman">
@@ -956,14 +956,14 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
               </div>
             </div>
           </div>
-          <div class="act9-lever" role="img" aria-label="Worker run writes a JSON receipt; the eval lever creates fresh stores; the gate passes all 11 checks or exits non-zero.">
+          <div class="act9-lever" role="img" aria-label="Worker run writes a JSON receipt; the eval lever creates fresh stores; the gate passes all 13 checks or exits non-zero.">
             <div class="lever-step"><b>Worker run</b><span><code>run_due</code> writes receipt</span></div>
             <div class="lever-arrow"><i class="flow-line"></i></div>
             <div class="lever-step"><b>Eval lever</b><span><code>scripts/eval_v1.py</code> uses fresh stores</span></div>
             <div class="lever-arrow"><i class="flow-line"></i></div>
-            <div class="lever-step gate"><b>Gate</b><span>11/11 checks or non-zero exit</span></div>
+            <div class="lever-step gate"><b>Gate</b><span>13/13 checks or non-zero exit</span></div>
           </div>
-          <p class="act9-pull">The receipt makes a run inspectable without logs. The eval makes the same claims re-provable: <b>11/11 checks pass</b>, and <b>94 tests</b> cover rollback, timestamp reads, rejected legacy databases, canonical enrichment, triggers and implicit branches.</p>
+          <p class="act9-pull">The receipt makes a run inspectable without logs. The eval makes the same claims re-provable: <b>13/13 checks pass</b>, and <b>105 tests</b> cover rollback, timestamp reads, rejected legacy databases, canonical enrichment, triggers, implicit branches and live adapter replay.</p>
         </article>
 
         <div class="act9-bottom">
@@ -971,7 +971,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <div class="panel act9-open">
             <h3>Still open (honest limits)</h3>
             <ul>
-              <li>Live Patchright fetch/parse still sits in demo scripts; next step moves it behind this core.</li>
+              <li>Live Patchright match fetch/parse now lives in <code>src/dataderby</code> behind <code>process --live</code>; live smoke run and rich live-only tables are next.</li>
               <li>No operator UI yet for confirming <code>needs_review</code> mappings.</li>
               <li>Pre-V1 DuckDB files are rejected with a rebuild path; automatic migration is deferred.</li>
             </ul>
@@ -986,7 +986,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <h2>Rehearse the whole run, then grade the receipt</h2>
             <p class="lede">Unit tests check each instrument. The V1 eval flies the whole plane in a simulator: fresh SQLite and DuckDB stores, no network, eleven checks and one JSON report.</p>
           </div>
-          <div class="ch-facts"><span class="tag good">11/11 checks</span><span class="tag good">all_passed = true</span><span class="tag duck">0 unexpected transitions</span><span class="tag bronze">eval_report.json</span></div>
+          <div class="ch-facts"><span class="tag good">13/13 checks</span><span class="tag good">all_passed = true</span><span class="tag duck">0 unexpected transitions</span><span class="tag bronze">eval_report.json</span></div>
         </header>
 
         <div class="act10-feynman">
@@ -1041,10 +1041,10 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
 
         <article class="act10-block">
           <div class="act10-head"><span class="act10-num">2</span><h3>Where the eval is used</h3></div>
-          <div class="act10-use-map" role="img" aria-label="The eval lever runs scripts/eval_v1.py with fresh stores and 11 checks to write eval_report.json. Regression tests in tests/test_v1_production.py pin the same contracts. Worker runtime writes data/runs/<run_id>.json and metrics --json. Review uses eval_report.json as evidence.">
-            <div class="use-node lever"><small>1 · LEVER</small><b>scripts/eval_v1.py</b><span>fresh stores → 11 checks → <code>eval_report.json</code></span></div>
+          <div class="act10-use-map" role="img" aria-label="The eval lever runs scripts/eval_v1.py with fresh stores and 13 checks to write eval_report.json. Regression tests in tests/test_v1_production.py pin the same contracts. Worker runtime writes data/runs/<run_id>.json and metrics --json. Review uses eval_report.json as evidence.">
+            <div class="use-node lever"><small>1 · LEVER</small><b>scripts/eval_v1.py</b><span>fresh stores → 13 checks → <code>eval_report.json</code></span></div>
             <div class="use-arrow"><i class="flow-line"></i></div>
-            <div class="use-node tests"><small>2 · REGRESSION</small><b>tests/test_v1_production.py</b><span>pytest pins the same contracts: 94 tests green</span></div>
+            <div class="use-node tests"><small>2 · REGRESSION</small><b>tests/test_v1_production.py</b><span>pytest pins the same contracts: 105 tests green</span></div>
             <div class="use-arrow"><i class="flow-line"></i></div>
             <div class="use-node worker"><small>3 · RUNTIME</small><b>run_due / metrics</b><span>writes <code>data/runs/&lt;run_id&gt;.json</code> and <code>metrics --json</code></span></div>
             <div class="use-arrow"><i class="flow-line"></i></div>
@@ -1054,11 +1054,11 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         </article>
 
         <article class="act10-block">
-          <div class="act10-head"><span class="act10-num">3</span><h3>The eval dashboard: 11/11 checks, zero surprises</h3></div>
+          <div class="act10-head"><span class="act10-num">3</span><h3>The eval dashboard: 13/13 checks, zero surprises</h3></div>
           <div class="act10-dashboard">
             <div class="act10-score">
-              <div class="score-ring" style="--p:100" role="img" aria-label="11 of 11 eval checks passed">
-                <div><b>11/11</b><span>checks pass</span></div>
+              <div class="score-ring" style="--p:100" role="img" aria-label="13 of 13 eval checks passed">
+                <div><b>13/13</b><span>checks pass</span></div>
               </div>
               <div class="score-legend">
                 <span><i class="dot good"></i> contract checks passed</span>
@@ -1110,12 +1110,13 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
               </div>
             </div>
             <div class="act10-chart">
-              <h4>11 checks, grouped by requirement</h4>
+              <h4>13 checks, grouped by requirement</h4>
               <div class="act10-check-grid">
                 <div class="check-group"><b>Statechart · 3</b><span>declared edges only</span><span>implicit detected</span><span>declared states</span></div>
                 <div class="check-group"><b>Identity · 2</b><span>multi-source teams</span><span>duplicate review</span></div>
                 <div class="check-group"><b>Analytics · 4</b><span>match internal IDs</span><span>standings IDs</span><span>season rows</span><span>identity populated</span></div>
                 <div class="check-group"><b>Metrics · 2</b><span>exact contract</span><span>worker artifact</span></div>
+                <div class="check-group"><b>Live adapter · 2</b><span>match HTML + gzip replay</span><span>standings DOM + priority</span></div>
               </div>
             </div>
           </div>
@@ -1287,7 +1288,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <div class="qa-group">
           <h3><span class="tag duck">G5</span> Testing &amp; evidence</h3>
           <details class="qa"><summary>How do you know the pipeline works?</summary><div class="a">
-            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li><li>V1 production core eval: 11/11 checks pass, 0 unexpected transitions, 94 tests green.</li></ul>
+            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li><li>Current eval: 13/13 checks pass, 0 unexpected transitions, 105 tests green.</li></ul>
             <div class="push"><strong>If they push:</strong> "Show evidence" → frozen trace, SQLite/DuckDB, Bronze hashes, and validation scripts.</div>
             <div class="dont">Don't say "it's tested" without naming the levels: unit/contract, offline integration, frozen live verification.</div>
           </div></details>
@@ -1345,7 +1346,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <div class="dont">Don't claim implicit substates are stored transition states; they are derived after the run.</div>
           </div></details>
           <details class="qa"><summary>How do you know a run is healthy without reading logs?</summary><div class="a">
-            <ul><li>Every worker run has one 22-field <code>EssentialRunMetrics</code> contract: jobs by explicit state, observed and unexpected transitions, implicit substates, identity coverage and review flags, and fact row counts.</li><li><code>run_due</code> persists <code>data/runs/&lt;run_id&gt;.json</code> even on idle runs, and <code>dataderby process</code> prints the path. <code>dataderby metrics --json</code> prints the same contract on demand; <code>scripts/eval_v1.py</code> writes it into <code>eval_report.json</code> and exits non-zero if any check fails.</li><li>Current eval: 11/11 checks pass, 11 jobs, 30 events, 0 unexpected transitions, 94 tests green.</li></ul>
+            <ul><li>Every worker run has one 22-field <code>EssentialRunMetrics</code> contract: jobs by explicit state, observed and unexpected transitions, implicit substates, identity coverage and review flags, and fact row counts.</li><li><code>run_due</code> persists <code>data/runs/&lt;run_id&gt;.json</code> even on idle runs, and <code>dataderby process</code> prints the path. <code>dataderby metrics --json</code> prints the same contract on demand; <code>scripts/eval_v1.py</code> writes it into <code>eval_report.json</code> and exits non-zero if any check fails.</li><li>Current eval: 13/13 checks pass, 11 jobs, 30 events, 0 unexpected transitions, 105 tests green.</li></ul>
             <div class="push"><strong>If they push:</strong> "Why is that an eval lever?" → it creates fresh SQLite and DuckDB stores every run, so identity, lifecycle, analytics and metrics are re-proven deterministically instead of asserted from memory.</div>
             <div class="dont">Don't call it production monitoring; it is a deterministic local eval and operator metrics contract.</div>
           </div></details>

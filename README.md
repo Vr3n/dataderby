@@ -6,8 +6,14 @@ applied as **Architecture A**: one worker, local Bronze files, SQLite WAL for
 operational state, DuckDB for analytics.
 
 > **Review status (2026-12-23):** **V1 production core is implemented on
-> `feat/v1-production` and awaiting review** (94 tests green; see
+> `feat/v1-production` (PR #15) and awaiting review** (94 tests at the core
+> branch; see
 > [`docs/reports/v1-production-implementation.md`](docs/reports/v1-production-implementation.md)).
+> Its child branch `feat/v1-live-adapter` adds the live Patchright match/standings
+> parsers, gzipped raw HTML Bronze landing, `dataderby process --live`, and
+> provider-priority declaration (105 tests green; 13/13 eval checks; see
+> [`docs/reports/v1-live-adapter.md`](docs/reports/v1-live-adapter.md) and
+> [`docs/design/provider-priority.md`](docs/design/provider-priority.md)).
 > It adds multi-source team/player identity keys, explicit and implicit
 > lifecycle statecharts ([design](docs/design/v1-statecharts.md),
 > [ADR 0002](docs/adr/0002-multisource-identity-and-statecharts.md)), one

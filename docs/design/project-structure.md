@@ -20,6 +20,8 @@ dataderby/
     identity.py                                        source keys -> stable internal team/player ids, review flags
     statecharts.py                                     declared lifecycle edges + implicit-substate observer
     metrics.py                                         EssentialRunMetrics contract + collector
+    whoscored_parse.py                                 pure live match HTML + standings DOM parsers
+    live_fetch.py                                      Patchright live fetcher, pacing, gate/retry classification
     analytics.py                                       DuckDB idempotent natural-key upserts + identity resolution
     pipeline.py                                        fetch/defer/retry/parse orchestrator
     cli.py, __main__.py                                local operator CLI (`metrics --json` included)
@@ -28,7 +30,7 @@ dataderby/
     reports/                                           reports + template + Project Evolution Book
     adr/                                               local-only architecture, multi-source identity/statecharts
     research/                                          distilled WhoScored source contract
-    design/                                            this file, v1-statecharts.md
+    design/                                            this file, v1-statecharts.md, provider-priority.md
     slides/RULES.md                                    deck rules (kept from AGENTS.md)
   scripts/
     benchmark_phase0.py                                repeatable synthetic/production-replay metrics

@@ -24,6 +24,7 @@
 | [`v1-live-fixes-viability.md`](v1-live-fixes-viability.md) | Senior lock-in review: team-qualified player-season PKs, rendered-DOM standings capture, partial team xG policy, event key/null-player rules, ledger canonicalization and production scope gate |
 | [`v1-production-implementation.md`](v1-production-implementation.md) | V1 production core: multi-source team/player identity, explicit and implicit statecharts, 22-field per-run metrics artifact, 11-check deterministic eval lever and 94-test matrix |
 | [`v1-production-implementation.html`](v1-production-implementation.html) | Visual HTML companion: verifier findings matrix, identity/statechart schematics, metrics receipt, eval dashboard, filterable evidence matrix and interactive reviewer checklist |
+| [`v1-live-adapter.md`](v1-live-adapter.md) | Live adapter implementation: Patchright fetch behind `Fetcher`, gzipped raw HTML Bronze, offline-testable match/standings parsers, `process --live`, live eval checks and provider priority declaration |
 | [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, ten-act evolution timeline with animated Act 9 visuals and Act 10 eval dashboard, plain-English glossary, 27 interview Q&A cards, red flags and how to keep the book updated |
 | [`TEMPLATE.md`](TEMPLATE.md) | report template required by `AGENTS.md` |
 

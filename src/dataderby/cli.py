@@ -7,9 +7,16 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from dataderby.analytics import AnalyticsStore
+from dataderby.live_fetch import LiveFetcherConfig, LiveWhoScoredFetcher
 from dataderby.metrics import collect_essential_run_metrics
 from dataderby.ops import OpsStore
-from dataderby.pipeline import DirectoryFetcher, WorkerLocked, new_run_id, run_due
+from dataderby.pipeline import (
+    DirectoryFetcher,
+    Fetcher,
+    WorkerLocked,
+    new_run_id,
+    run_due,
+)
 from dataderby.settings import Settings
 from dataderby.timeutil import utc_now
 
@@ -35,8 +42,14 @@ def _parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="Show job counts, recent events, and failed jobs")
     status.add_argument("--json", action="store_true")
 
-    process = sub.add_parser("process", help="Process due jobs from a payload directory")
-    process.add_argument("--payload-dir", required=True, type=Path)
+    process = sub.add_parser("process", help="Process due jobs from local payloads or live source")
+    process_source = process.add_mutually_exclusive_group(required=True)
+    process_source.add_argument("--payload-dir", type=Path)
+    process_source.add_argument(
+        "--live",
+        action="store_true",
+        help="Fetch due matches through the live Patchright/WhoScored adapter",
+    )
     process.add_argument("--limit", type=int, default=None)
 
     requeue = sub.add_parser("requeue", help="Requeue failed jobs for another attempt")
@@ -138,20 +151,36 @@ def _cmd_status(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _cmd_process(args: argparse.Namespace, settings: Settings) -> int:
-    payload_dir = Path(str(args.payload_dir))
-    if not payload_dir.is_dir():
-        print(f"payload directory does not exist: {payload_dir}", file=sys.stderr)
-        return EXIT_CONFIG
+    payload_dir: Path | None = None
+    if not args.live:
+        payload_dir = Path(str(args.payload_dir))
+        if not payload_dir.is_dir():
+            print(f"payload directory does not exist: {payload_dir}", file=sys.stderr)
+            return EXIT_CONFIG
     ops = _open_ops(settings)
     analytics = _open_analytics(settings)
     run_id = new_run_id(utc_now())
+    live_fetcher: LiveWhoScoredFetcher | None = None
     try:
+        fetcher: Fetcher
+        if args.live:
+            live_fetcher = LiveWhoScoredFetcher(
+                LiveFetcherConfig(
+                    edge_path=settings.live_edge_path,
+                    pause_seconds=settings.live_pause_seconds,
+                    wait_ms=settings.live_wait_ms,
+                )
+            )
+            fetcher = live_fetcher
+        else:
+            assert payload_dir is not None
+            fetcher = DirectoryFetcher(payload_dir)
         try:
             outcomes = run_due(
                 ops,
                 analytics,
                 settings,
-                DirectoryFetcher(payload_dir),
+                fetcher,
                 max_jobs=args.limit,
                 run_id=run_id,
             )
@@ -171,6 +200,8 @@ def _cmd_process(args: argparse.Namespace, settings: Settings) -> int:
         ]
         return EXIT_FAILURE if terminal_failures else EXIT_OK
     finally:
+        if live_fetcher is not None:
+            live_fetcher.close()
         analytics.close()
         ops.close()
 
