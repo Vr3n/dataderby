@@ -87,7 +87,7 @@ $ uv run mypy
 Success: no issues found in 29 source files
 
 $ uv run pytest -q
-106 passed
+111 passed
 
 $ uv run python -X utf8 scripts/eval_v1.py --out C:/Users/Viren/AppData/Local/Temp/opencode/v1_eval
 ... 13 checks ...

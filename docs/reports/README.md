@@ -25,6 +25,7 @@
 | [`v1-production-implementation.md`](v1-production-implementation.md) | V1 production core: multi-source team/player identity, explicit and implicit statecharts, 22-field per-run metrics artifact, 11-check deterministic eval lever and 94-test matrix |
 | [`v1-production-implementation.html`](v1-production-implementation.html) | Visual HTML companion: verifier findings matrix, identity/statechart schematics, metrics receipt, eval dashboard, filterable evidence matrix and interactive reviewer checklist |
 | [`v1-live-adapter.md`](v1-live-adapter.md) | Live adapter implementation: Patchright fetch behind `Fetcher`, gzipped raw HTML Bronze, offline-testable match/standings parsers, `process --live`, live eval checks and provider priority declaration |
+| [`repository-structure-hygiene.md`](repository-structure-hygiene.md) | Repository structure policy: research baseline, script allowlist gate, orphan-module ban, doc-link checks and removal protocol |
 | [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, ten-act evolution timeline with animated Act 9 visuals and Act 10 eval dashboard, plain-English glossary, 27 interview Q&A cards, red flags and how to keep the book updated |
 | [`TEMPLATE.md`](TEMPLATE.md) | report template required by `AGENTS.md` |
 

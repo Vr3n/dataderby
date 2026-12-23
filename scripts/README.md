@@ -9,3 +9,19 @@ The earlier demo scripts (`mock_phase1.py`, `live_phase1_run.py`) were removed
 after their production-relevant parsers and live fetch seam moved into
 `src/dataderby/`. They remain in git history at commit `c4c175d` for historical
 reports; production code must not import from `scripts/`.
+
+## Adding or changing a script
+
+`scripts/` is an allowlisted operator surface, not a place for new modules.
+Before adding a script:
+
+1. Check whether the job belongs as a `dataderby` subcommand or a module in
+   `src/dataderby/` instead. Reusable logic always belongs in `src/`.
+2. Add the filename to `README` above and to `ALLOWED_SCRIPTS` in
+   `tests/test_repository_structure.py`.
+3. Expose `main()` and an `if __name__ == "__main__"` guard.
+4. Run `uv run pytest -q tests/test_repository_structure.py` and the full
+   quality gates.
+
+Deleting a script means removing it from both places, migrating any still-used
+logic into `src/dataderby/`, and updating doc links in the same commit.
