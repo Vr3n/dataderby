@@ -21,6 +21,7 @@ dataderby/
     statecharts.py                                     declared lifecycle edges + implicit-substate observer
     metrics.py                                         EssentialRunMetrics contract + collector
     whoscored_parse.py                                 pure live match HTML + standings DOM parsers
+    whoscored_feeds.py                                 pure season-feed URL builders + JSON row parsers
     live_fetch.py                                      Patchright live fetcher, pacing, gate/retry classification
     analytics.py                                       DuckDB idempotent natural-key upserts + identity resolution
     pipeline.py                                        fetch/defer/retry/parse orchestrator
@@ -38,7 +39,8 @@ dataderby/
   data/                                                git-ignored runtime data
     ops.sqlite3                                        SQLite WAL operational state
     analytics.duckdb                                   DuckDB analytics
-    bronze/whoscored/match_id=<id>/<utc>.json          immutable raw payloads
+    bronze/whoscored/match_id=<id>/<utc>.json          immutable raw JSON payloads
+    bronze/whoscored/match_id=<id>/<utc>.html.gz       immutable live raw HTML payloads
     runs/<run_id>.json                                 essential metrics artifact per worker run
 ```
 

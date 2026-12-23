@@ -19,6 +19,7 @@ offline, with no browser or network in automated tests.
 
 | File | Change | Why |
 |---|---|---|
+| `src/dataderby/whoscored_feeds.py` | Added production URL builders + JSON parsers for team xG, player xG and player Summary season feeds | Preserves proven feed parsing after removing demo scripts; pure and offline-testable |
 | `src/dataderby/whoscored_parse.py` | Added strict pure parsers: brace-matched `matchCentreData` extraction, structured status detection, live match HTML → `MatchPayload`, rendered standings DOM → `StandingsPayload` with evidence metadata | Parser layer is offline-testable and never touches SQLite/DuckDB |
 | `src/dataderby/live_fetch.py` | Added `LiveFetcherConfig`, gate detection, retry-after parsing, `classify_match_page_response`, and lazy `LiveWhoScoredFetcher` with route aborts, pacing, DOM capture and `capture_page_html` | One real browser session behind the existing `Fetcher` protocol; gate/429/403/5xx/schema-drift classifications are explicit |
 | `src/dataderby/bronze.py` | Added `land_gzip_raw` for gzipped raw HTML under `bronze/whoscored/match_id=<id>/<utc>.html.gz`; validates uncompressed bytes before landing; stores stored-bytes SHA-256 | Live Bronze keeps raw source HTML evidence; crash recovery reads the exact stored file |
@@ -26,8 +27,10 @@ offline, with no browser or network in automated tests.
 | `src/dataderby/cli.py` | `dataderby process --live` (mutually exclusive with `--payload-dir`), closes live fetcher in `finally`, still writes per-run metrics artifact | Operators can run live matches through the same worker/metrics path |
 | `src/dataderby/settings.py` | Added explicit live settings: `live_edge_path`, `live_pause_seconds`, `live_wait_ms` | Browser/pacing choices are configuration, not hidden constants |
 | `src/dataderby/identity.py` | Added `PROVIDER_PRIORITY = (WHOSCORED, FOTMOB, SOFASCORE)` with a clear comment that the fallback selector is future work | Captures the agreed provider precedence for later multi-source reads |
+| `tests/test_v1_live_fixes.py` | Migrated off removed demo scripts to production `AnalyticsStore` and `whoscored_feeds` parsers; added player feed parser/URL test | Regression coverage stays intact without importing dead scripts |
 | `tests/test_live_adapter.py` | Added 11 offline tests covering parsers, gate/retry/status classification, provider priority, pipeline live Bronze + resume, invalid live HTML rejection and CLI `--live` wiring with a fake fetcher | No network or browser required in CI |
 | `scripts/eval_v1.py` | Added two checks: `live_match_html_parser_and_gzip_replay` and `live_standings_dom_parser_and_provider_priority` | Evals now exercise the live parser/replay contract and provider order |
+| `scripts/mock_phase1.py`, `scripts/live_phase1_run.py` | Removed demo scripts; migrated parsers/live seam into `src/dataderby/` and historical docs link to git commit `c4c175d` | Eliminates duplicated zombie scripts and keeps production independent of demos |
 | `docs/design/provider-priority.md` | Recorded WhoScored → FotMob → Sofascore fallback rule and future selection constraints | Keeps provider priority explicit without implementing fallback prematurely |
 
 ## Design decisions and rejected alternatives
@@ -57,6 +60,7 @@ offline, with no browser or network in automated tests.
 
 | Check | What it pins | What it does not pin |
 |---|---|---|
+| `test_player_feed_parsers_and_url_builders` | Summary/xG feed parsing into validated rows and feed URL builders | Live network feed responses |
 | `test_extract_match_centre_data_handles_nested_braces_and_missing_marker` | Brace matching across nested objects/strings; missing marker/null/unterminated error paths | Live HTML layout changes |
 | `test_parse_live_match_html_maps_players_and_rejects_unfinished` | Player/team IDs, shot count extraction from stat maps, None when absent, unfinished rejection and extra-minute status | Full rich match-centre fields not in core schema |
 | `test_parse_live_match_html_rejects_duplicate_player_ids` | Duplicate player IDs fail strictly | Cross-team duplicate source IDs in season feeds (covered elsewhere) |
@@ -74,16 +78,16 @@ offline, with no browser or network in automated tests.
 
 ```text
 $ uv run ruff format --check
-59 files already formatted
+58 files already formatted
 
 $ uv run ruff check
 All checks passed!
 
 $ uv run mypy
-Success: no issues found in 28 source files
+Success: no issues found in 29 source files
 
 $ uv run pytest -q
-105 passed in 17.59s
+106 passed
 
 $ uv run python -X utf8 scripts/eval_v1.py --out C:/Users/Viren/AppData/Local/Temp/opencode/v1_eval
 ... 13 checks ...

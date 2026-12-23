@@ -11,7 +11,7 @@ operational state, DuckDB for analytics.
 > [`docs/reports/v1-production-implementation.md`](docs/reports/v1-production-implementation.md)).
 > Its child branch `feat/v1-live-adapter` adds the live Patchright match/standings
 > parsers, gzipped raw HTML Bronze landing, `dataderby process --live`, and
-> provider-priority declaration (105 tests green; 13/13 eval checks; see
+> provider-priority declaration (106 tests green; 13/13 eval checks; see
 > [`docs/reports/v1-live-adapter.md`](docs/reports/v1-live-adapter.md) and
 > [`docs/design/provider-priority.md`](docs/design/provider-priority.md)).
 > It adds multi-source team/player identity keys, explicit and implicit

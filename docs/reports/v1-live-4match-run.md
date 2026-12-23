@@ -626,8 +626,8 @@ This reads `trace.json`, `network_log.json`, `ops.sqlite3` (mode=ro), `analytics
 
 ## References
 
-- Live-run script (read-only): [`scripts/live_phase1_run.py`](../../scripts/live_phase1_run.py)
-- Mock script / shared helpers (read-only): [`scripts/mock_phase1.py`](../../scripts/mock_phase1.py)
+- Live-run script (read-only): [`scripts/live_phase1_run.py`](https://github.com/Vr3n/dataderby/blob/c4c175d/scripts/live_phase1_run.py)
+- Mock script / shared helpers (read-only): [`scripts/mock_phase1.py`](https://github.com/Vr3n/dataderby/blob/c4c175d/scripts/mock_phase1.py)
 - Visual dashboard for this run: [`docs/reports/v1-live-4match-run.html`](v1-live-4match-run.html)
 - Offline counterpart: [`docs/reports/v1-mock-run.md`](v1-mock-run.md), [`docs/reports/v1-mock-run.html`](v1-mock-run.html)
 - Endpoint evidence and architecture: [`docs/reports/v1-scraping-endpoint-matrix.md`](v1-scraping-endpoint-matrix.md), [`docs/reports/v1-local-architecture.md`](v1-local-architecture.md), [`docs/reports/v1-napkin-math.md`](v1-napkin-math.md)
