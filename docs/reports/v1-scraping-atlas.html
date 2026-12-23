@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>The WhoScored Scraping Atlas — Observations, Efficiency &amp; Implementation Plan</title>
+<style>
+  :root {
+    --desk: #d8cfbf;
+    --paper: #f5f0e5;
+    --paper-2: #fbf8f1;
+    --ink: #211f1a;
+    --muted: #6d6455;
+    --rule: #d5c9b5;
+    --rule-strong: #8f816c;
+    --accent: #7a4f2a;
+    --accent-2: #3f6b63;
+    --accent-3: #5d6f4a;
+    --accent-4: #53687e;
+    --bad: #8a382b;
+    --bad-soft: #f3dfd9;
+    --warn: #87591d;
+    --warn-soft: #f3e8d2;
+    --good: #496244;
+    --good-soft: #e4ecdf;
+    --accent-soft: #efe2c8;
+    --shadow: 0 20px 55px rgba(44, 34, 20, .18);
+    --font-scale: 1;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  html[data-theme="night"] {
+    --desk: #11100e;
+    --paper: #1c1a16;
+    --paper-2: #24211c;
+    --ink: #e9e2d3;
+    --muted: #aaa08e;
+    --rule: #39342b;
+    --rule-strong: #776d5d;
+    --accent: #d4aa70;
+    --accent-2: #8fc2b6;
+    --accent-3: #a9bd8f;
+    --accent-4: #9db7d2;
+    --bad: #e09a8b;
+    --bad-soft: #38241f;
+    --warn: #d4a45e;
+    --warn-soft: #352c1e;
+    --good: #9dbb95;
+    --good-soft: #243022;
+    --accent-soft: #332a1f;
+    --shadow: 0 20px 55px rgba(0, 0, 0, .5);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+  body {
+    margin: 0; background: var(--desk); color: var(--ink);
+    font-family: var(--serif); font-size: calc(17px * var(--font-scale)); line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .skip-link { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--paper); color: var(--ink); padding: 8px 12px; border: 1px solid var(--ink); }
+  .skip-link:focus { left: 8px; }
+  .progress-track { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 40; }
+  .progress-bar { height: 100%; width: 0; background: var(--accent-2); }
+  .topbar {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 9px clamp(14px, 4vw, 32px); background: color-mix(in srgb, var(--paper) 93%, transparent);
+    border-bottom: 1px solid var(--rule); backdrop-filter: blur(8px);
+    font-family: var(--sans); font-size: .74rem; letter-spacing: .03em;
+  }
+  .topbar-title { text-transform: uppercase; letter-spacing: .13em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .controls { display: flex; gap: 6px; }
+  .controls button { background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); padding: 4px 9px; border-radius: 3px; cursor: pointer; font-size: .71rem; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+  .controls button:active { transform: scale(0.97); }
+  .controls button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { .controls button:hover { background: var(--accent-soft); } }
+  .book {
+    max-width: 860px; margin: 24px auto 70px; padding: clamp(24px, 6vw, 68px) clamp(18px, 7vw, 74px) 78px;
+    background: radial-gradient(circle at 16% 10%, rgba(255,255,255,.32), transparent 36%), var(--paper);
+    border: 1px solid var(--rule); box-shadow: var(--shadow);
+  }
+  html[data-theme="night"] .book { background: var(--paper); }
+  .cover { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; padding-bottom: 30px; }
+  .kicker { font-family: var(--sans); text-transform: uppercase; letter-spacing: .2em; font-size: .7rem; color: var(--accent-2); margin: 0 0 12px; }
+  h1 { font-size: clamp(2.1rem, 7vw, 3.45rem); line-height: 1.03; letter-spacing: -.025em; margin: 0 0 16px; font-weight: 600; text-wrap: balance; }
+  .subtitle { font-size: 1.12rem; color: var(--muted); max-width: 40em; margin: 0 0 22px; }
+  .stamp { display: inline-block; border: 1.5px solid var(--ink); padding: 7px 12px; font-family: var(--sans); font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-1deg); margin: 4px 0 24px; background: var(--paper-2); }
+  .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin-top: 14px; font-family: var(--sans); font-size: .78rem; }
+  .meta-grid div { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); }
+  .meta-grid div:nth-last-child(-n+2) { border-bottom: 0; }
+  .meta-label { display: block; color: var(--muted); font-size: .63rem; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 2px; }
+  .contents { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 18px 0 24px; margin: 30px 0 10px; }
+  .contents h2 { font-size: 1.3rem; margin: 0 0 10px; }
+  .toc-list { list-style: none; margin: 0; padding: 0; font-family: var(--sans); font-size: .84rem; }
+  .toc-list li { border-bottom: 1px dotted var(--rule-strong); }
+  .toc-list a { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; text-decoration: none; color: var(--ink); }
+  .toc-list a:hover { color: var(--accent); }
+  .toc-list .toc-num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chapter { padding-top: 52px; }
+  .chapter-head { border-top: 2px solid var(--ink); padding-top: 12px; margin-bottom: 18px; }
+  .chapter-num { font-family: var(--sans); font-size: .65rem; letter-spacing: .17em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 4px; }
+  h2 { font-size: clamp(1.5rem, 4vw, 1.95rem); line-height: 1.12; letter-spacing: -.015em; margin: 0; font-weight: 600; }
+  h3 { font-size: 1.12rem; line-height: 1.25; margin: 26px 0 8px; font-weight: 600; }
+  h4 { font-family: var(--sans); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; margin: 18px 0 5px; color: var(--muted); }
+  p { margin: 0 0 .85em; }
+  .lede { font-size: 1.04rem; }
+  ul, ol { margin: 0 0 .85em; padding-left: 1.3em; }
+  li { margin-bottom: .3em; }
+  .callout { border-left: 3px solid var(--accent-2); background: var(--accent-soft); padding: 11px 14px; margin: 14px 0; font-size: .91rem; }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+  .callout.good { border-left-color: var(--good); background: var(--good-soft); }
+  .callout p:last-child { margin-bottom: 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+  .card { border: 1px solid var(--rule); background: var(--paper-2); padding: 12px 14px; }
+  .card h3 { margin: 0 0 5px; font-size: .98rem; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .mini { font-family: var(--sans); font-size: .75rem; color: var(--muted); }
+  .badge { display: inline-block; font-family: var(--sans); font-size: .6rem; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; border-radius: 2px; white-space: nowrap; }
+  .badge.must { color: var(--bad); background: var(--bad-soft); }
+  .badge.ok { color: var(--good); background: var(--good-soft); }
+  .badge.note { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+  .badge.warn { color: var(--warn); background: var(--warn-soft); }
+  .table-wrap { overflow-x: auto; margin: 14px 0 20px; border: 1px solid var(--rule); background: var(--paper-2); }
+  table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .76rem; line-height: 1.45; }
+  caption { caption-side: top; text-align: left; padding: 8px 10px; color: var(--muted); font-size: .65rem; letter-spacing: .07em; text-transform: uppercase; border-bottom: 1px solid var(--rule); }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+  th { font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: color-mix(in srgb, var(--paper) 65%, transparent); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: var(--mono); font-size: .83em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 4px; border-radius: 2px; }
+  pre { font-family: var(--mono); font-size: .73rem; line-height: 1.52; background: var(--paper-2); border: 1px solid var(--rule); border-left: 3px solid var(--rule-strong); padding: 12px 14px; overflow-x: auto; margin: 12px 0 18px; white-space: pre-wrap; }
+  pre code { background: transparent; padding: 0; }
+  figure { margin: 18px 0 22px; border: 1px solid var(--rule); background: var(--paper-2); padding: 12px; overflow-x: auto; }
+  figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  figcaption { font-family: var(--sans); font-size: .72rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  .calc { border: 1.5px solid var(--ink); background: var(--paper-2); padding: 14px; margin: 16px 0; }
+  .calc h3 { margin-top: 0; }
+  .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .calc-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .calc-inputs label { display: flex; flex-direction: column; gap: 3px; font-family: var(--sans); font-size: .69rem; color: var(--muted); }
+  .calc-inputs input, .calc-inputs select { font: inherit; font-size: .82rem; padding: 5px 6px; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink); border-radius: 3px; }
+  .calc-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .metric { border: 1px solid var(--rule); background: var(--paper); padding: 8px 9px; }
+  .metric span { display: block; font-family: var(--sans); font-size: .61rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .metric strong { display: block; font-family: var(--sans); font-size: 1.04rem; color: var(--accent-2); font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .metric small { display: block; font-family: var(--sans); font-size: .63rem; color: var(--muted); }
+  .footer { margin-top: 46px; border-top: 2px solid var(--ink); padding-top: 16px; font-family: var(--sans); font-size: .74rem; color: var(--muted); }
+  @media (max-width: 700px) {
+    .book { margin: 0; border-left: 0; border-right: 0; box-shadow: none; }
+    .toc-list a { font-size: .78rem; }
+    .grid-2, .grid-3, .meta-grid, .calc-grid, .calc-inputs, .calc-results { grid-template-columns: 1fr; }
+    .meta-grid div:nth-last-child(-n+2) { border-bottom: 1px solid var(--rule); }
+    .meta-grid div:last-child { border-bottom: 0; }
+    .topbar-title { display: none; }
+    .topbar { justify-content: flex-end; }
+  }
+  @media print {
+    body { background: #fff; font-size: 10.5pt; }
+    .topbar, .progress-track, .no-print { display: none !important; }
+    .book { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: #fff; }
+    .cover { min-height: auto; page-break-after: always; }
+    .contents { page-break-after: always; }
+    .chapter { page-break-before: always; padding-top: 0; }
+    a { color: #000; text-decoration: none; }
+    figure, .callout, .card, .table-wrap, .calc { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to book</a>
+<div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+<header class="topbar no-print">
+  <span class="topbar-title">The WhoScored Scraping Atlas · Observations, Efficiency &amp; Plan</span>
+  <div class="controls" role="group" aria-label="Reading controls">
+    <button type="button" id="font-dec" aria-label="Decrease text size">A−</button>
+    <button type="button" id="font-inc" aria-label="Increase text size">A+</button>
+    <button type="button" id="theme-toggle" aria-label="Toggle night reading mode">Night</button>
+  </div>
+</header>
+
+<main class="book" id="main">
+  <section class="cover" id="cover">
+    <p class="kicker">Engineering Book · Field Report · Implementation Plan</p>
+    <h1>The WhoScored Scraping Atlas</h1>
+    <p class="subtitle">What six swarms observed across four leagues, how to fetch every table with the fewest requests, and how to implement a polite, local-only, checkpointed pipeline without getting the IP blocked.</p>
+    <div class="stamp">Phase 1.0 research complete · implementation pending</div>
+    <div class="meta-grid">
+      <div><span class="meta-label">Prepared for</span>Project owner / engineering lead</div>
+      <div><span class="meta-label">Date</span>22 December 2026</div>
+      <div><span class="meta-label">Evidence</span>6 swarms · live sequential headed probes · 4 leagues · 4 finished matches</div>
+      <div><span class="meta-label">Safety posture</span>Robots-compliant · single worker · paced · budgeted · no gate/403 observed</div>
+      <div><span class="meta-label">Architecture</span>Local-only SQLite WAL + DuckDB + local Bronze</div>
+      <div><span class="meta-label">Decision posture</span>Use one match document for match stats/chalkboard; direct in-page feed calls for stats pages</div>
+    </div>
+  </section>
+
+  <section class="contents" id="contents">
+    <h2>Contents</h2>
+    <ol class="toc-list">
+      <li><a href="#ch1"><span>1 · Executive brief &amp; key decisions</span><span class="toc-num">01</span></a></li>
+      <li><a href="#ch2"><span>2 · What we observed: match centre, team stats, player stats</span><span class="toc-num">02</span></a></li>
+      <li><a href="#ch3"><span>3 · Architecture &amp; UML diagrams</span><span class="toc-num">03</span></a></li>
+      <li><a href="#ch4"><span>4 · Napkin math for data engineers</span><span class="toc-num">04</span></a></li>
+      <li><a href="#ch5"><span>5 · Efficiency blueprint: fewer requests, same data</span><span class="toc-num">05</span></a></li>
+      <li><a href="#ch6"><span>6 · Implementation plan &amp; acceptance gates</span><span class="toc-num">06</span></a></li>
+      <li><a href="#ch7"><span>7 · Risks, open decisions, and swarm log</span><span class="toc-num">07</span></a></li>
+      <li><a href="#appendix"><span>Appendix · Exact endpoint/parameter reference</span><span class="toc-num">08</span></a></li>
+    </ol>
+  </section>
+
+  <section class="chapter" id="ch1">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 01</p>
+      <h2>Executive brief &amp; key decisions</h2>
+    </div>
+    <p class="lede">The investigation reached one conclusion that dominates every efficiency decision: <strong>WhoScored already sends almost all match-centre data in a single HTML document</strong>. The match page’s embedded <code>matchCentreData</code> contains every player, stat, event, qualifier, coordinate, formation, shot zone, and status field needed for Player Statistics (Summary, Offensive, Defensive, Passing for both teams) and the entire Chalkboard. The match-player-statistics feed the UI tries to call is broken, and the generic player feed ignores <code>matchId</code> and returns season rows. Therefore the correct pipeline is <strong>one document request per match, zero extra feed calls</strong> for match-centre data.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Match centre</h3>
+        <ul>
+          <li><strong>1 request per match:</strong> slugless <code>/Matches/{id}/Live/</code>.</li>
+          <li><strong>Player Statistics:</strong> 4 tabs × 2 teams derived locally from <code>players[].stats</code> + <code>events</code>; 0 feed calls.</li>
+          <li><strong>Chalkboard:</strong> 16 filter categories, all events/qualifiers/coordinates derived locally; 0 feed calls.</li>
+          <li>No working match-stat feed; official route soft-404s; generic feed returns season data.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Stats pages</h3>
+        <ul>
+          <li><strong>Team:</strong> <code>getteamstatistics</code> one table/call; 23 Detailed pairs × 3 splits = 69 calls per stage; Positional/Situational via <code>stagestatfeed</code> (JS-array body).</li>
+          <li><strong>Player:</strong> <code>getplayerstatistics</code> one table/call; 23 Detailed pairs; use <code>numberOfPlayersToPick=1000&amp;page=1</code> to get 474 rows in one call instead of 48 paginated calls.</li>
+          <li><strong>No multi-table batch endpoint exists.</strong></li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout good">
+      <p><strong>Efficiency headline:</strong> one page load establishes the authenticated browser session; then call feed endpoints directly from inside that page via credentialed <code>fetch</code>. Avoid UI clicking. Match pages stay one document each. Stats pages run on a separate matchday-triggered sweep plus a small daily heartbeat.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption>Decision summary</caption>
+        <thead><tr><th>Question</th><th>Decision</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>How to get match Player Statistics tabs?</td><td>Derive all 8 tables from one match document’s <code>matchCentreData</code></td><td>No working feed; one HTML request already carries everything; 0 extra calls</td></tr>
+          <tr><td>How to get Chalkboard data?</td><td>Derive from <code>events</code> + qualifiers + taxonomy in the same document</td><td>Client-rendered; no separate endpoint found</td></tr>
+          <tr><td>How to get team/player stats?</td><td>Direct feed calls from inside one loaded page, per table, with checkpointing</td><td>No batch endpoint; UI clicks waste requests on scripts and XHRs</td></tr>
+          <tr><td>How to avoid pagination?</td><td><code>numberOfPlayersToPick=1000&amp;page=1</code>, <code>isMinApp=false</code></td><td>One 350–375 KB call returns all ~474 players vs 30–48 calls</td></tr>
+          <tr><td>How to avoid IP blocks?</td><td>Single headed offscreen browser, 2–5 s jitter, route aborts, stop on 403/429/gate, budgets, matchday scheduling</td><td>Anti-bot gate trips after rapid requests and persists for minutes</td></tr>
+          <tr><td>When to fetch?</td><td>Match pages post-match (kickoff +125 min, structured status, fixed 10-min deferral up to cap); stats on matchday + daily heartbeat</td><td>Matches are immutable after full-time; stats change slowly; no live polling</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="chapter" id="ch2">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 02</p>
+      <h2>What we observed: match centre, team stats, player stats</h2>
+    </div>
+    <p class="lede">All live probes were sequential, single headed Edge/Patchright sessions, offscreen, route-aborted, 4–5 seconds apart, within request budgets. Robots.txt was checked (only <code>/accounts/</code>, <code>/predictions/</code>, <code>/users/</code> disallowed). No 403, 429, CAPTCHA, or gate page was observed.</p>
+
+    <h3>2.1 Match page across four leagues</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Finished-match observations</caption>
+        <thead><tr><th>League</th><th>Match</th><th class="num">HTML</th><th class="num">HTML gzip</th><th class="num">matchCentreData</th><th class="num">JSON gzip</th><th class="num">Latency</th><th>Status</th><th class="num">Players</th><th class="num">Events</th></tr></thead>
+        <tbody>
+          <tr><td>EPL</td><td>Chelsea 0–2 Aston Villa (1983703)</td><td class="num">1.41 MB</td><td class="num">138 KB</td><td class="num">1.08 MB</td><td class="num">92.6 KB</td><td class="num">10.0 s</td><td>6 / 7 / 2</td><td class="num">20 / 20</td><td class="num">1,514</td></tr>
+          <tr><td>LaLiga</td><td>Sevilla 4–0 Racing Santander (1993984)</td><td class="num">1.49 MB</td><td class="num">145 KB</td><td class="num">1.16 MB</td><td class="num">99.9 KB</td><td class="num">10.1 s</td><td>6 / 7 / 2</td><td class="num">23 / 21</td><td class="num">1,608</td></tr>
+          <tr><td>Bundesliga</td><td>Elversberg 1–1 Hamburger SV (1995561)</td><td class="num">1.36 MB</td><td class="num">134 KB</td><td class="num">1.04 MB</td><td class="num">90.4 KB</td><td class="num">8.1 s</td><td>6 / 7 / 2</td><td class="num">20 / 20</td><td class="num">1,456</td></tr>
+          <tr><td>Serie A</td><td>Sassuolo 4–1 Parma (1981014)</td><td class="num">1.43 MB</td><td class="num">147 KB</td><td class="num">1.04 MB</td><td class="num">91.7 KB</td><td class="num">7.4 s</td><td>6 / 7 / 2</td><td class="num">26 / 25</td><td class="num">1,429</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>All four matches shared the same 28 top-level keys, <code>statusCode=6</code>, <code>periodCode=7</code>, <code>maxPeriod=2</code>, empty <code>etScore</code>/<code>pkScore</code>, and no <code>xg</code>/<code>xa</code> keys anywhere. Player stat keys: 40 common across all four, 42 union (<code>parriedDanger</code>, <code>shotsOnPost</code> optional). Events: 1,429–1,608 per match, 32 common event types / 36 union. Slugless <code>/Matches/{id}/Live/</code> worked for all four leagues.</p>
+
+    <h3>2.2 Match player statistics &amp; chalkboard traps</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Player statistics</h3>
+        <ul>
+          <li>40 players in sample (20/20); only <strong>30 non-empty stat objects</strong> (22 starters + 8 used subs); 10 unused bench have <code>stats={}</code>.</li>
+          <li>Bench players lack <code>isFirstEleven</code> (not false) and have <code>position="Sub"</code>.</li>
+          <li>Substitution fields are inverted: outgoing starter has <code>subbedInPlayerId</code>; incoming sub has <code>subbedOutPlayerId</code>.</li>
+          <li>41 stat keys = <strong>35 additive count maps</strong> + 4 rate maps + corrupt <code>throwInAccuracy</code> + sparse <code>ratings</code>.</li>
+          <li><code>possession</code> is a count, not %. <code>ratings</code> final = value at max minute key.</li>
+          <li>No native goals/assists/cards/minutes/xG/xA; derive from events.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Chalkboard &amp; events</h3>
+        <ul>
+          <li>16 filter categories; 33 event types; 84 qualifier types; 219-entry enum.</li>
+          <li>Event fields include x/y, endX/endY, blockedX/Y, goalMouthY/Z, period, minute, second, expandedMinute, teamId, playerId, related IDs, cardType, isShot, isGoal, isTouch, satisfiedEventsTypes.</li>
+          <li><strong>Composite <code>(id, eventId)</code> is unique</strong>; <code>id</code> has one collision, <code>eventId</code> repeats 526 times.</li>
+          <li><code>incidentEvents</code> duplicate a subset of <code>events</code> — ingest once.</li>
+          <li>14 shot zones/team; formations segments; period limits; player dictionary.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout warn">
+      <p><strong>Match feed conclusion:</strong> the official match-stat endpoint <code>/statisticsfeed/1/getmatchcentreplayerstatistics</code> returned a 200 HTML soft-404 (710 B). The generic <code>/statisticsfeed/1/getplayerstatistics</code> with <code>matchId=1983703&amp;teamIds=15&amp;matchCentreStatistics=true</code> returned season rows across competitions; <code>matchId</code> was ignored. One request cannot return the 4 tabs; but <strong>one match document gives all of them</strong>.</p>
+    </div>
+
+    <h3>2.3 Team statistics page — verified live endpoints</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Team statistics request matrix per stage</caption>
+        <thead><tr><th>Data</th><th>Endpoint / params</th><th>Splits</th><th class="num">Calls</th></tr></thead>
+        <tbody>
+          <tr><td>Summary</td><td><code>getteamstatistics</code> · <code>category=summaryteam&amp;subcategory=all</code> · <code>sortBy=Rating</code></td><td>Overall/Home/Away</td><td class="num">3</td></tr>
+          <tr><td>Defensive</td><td><code>summaryteam/defensive</code> · <code>sortBy=tacklePerGame&amp;sortAscending=false</code></td><td>3</td><td class="num">3</td></tr>
+          <tr><td>Offensive</td><td><code>summaryteam/offensive</code> · <code>sortBy=shotsPerGame&amp;sortAscending=false</code></td><td>3</td><td class="num">3</td></tr>
+          <tr><td>xG</td><td><code>xg-teamstats/summary</code> · <code>sortBy=xG&amp;sortAscending=false</code> · <code>incPens=true|false</code> · <code>against=false|true</code></td><td>3 × filter states</td><td class="num">3 / 9 / 12</td></tr>
+          <tr><td>Detailed (per 90)</td><td>23 <code>(category,subcategory)</code> pairs · <code>statsAccumulationType=1</code> · <code>timeOfTheGameStart=0&amp;timeOfTheGameEnd=5&amp;page=1</code></td><td>3</td><td class="num">69</td></tr>
+          <tr><td>Positional/Situational</td><td><code>stagestatfeed/{stageId}/stageteams/?against=&amp;field=&amp;teamId=-1&amp;type=</code> (JS-array body)</td><td>field 2=Overall,0=Home,1=Away; against 0=For,1=Against</td><td class="num">5 default / 31 full</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Live <code>statsAccumulationType</code>: <code>0=Per game</code>, <strong><code>1=Per 90 mins</code></strong>, <code>4=Every X minute</code>, <code>2=Total</code>. Positional/Situational types: <code>2</code> Attack Sides, <code>6</code> Shot Directions, <code>7</code> Shot Zones, <code>3</code> Action Zones, <code>8</code> Goal Types, <code>11</code> Pass Types, <code>18</code> Card Situations, <code>25</code> teamsPlayed helper. Inline page args embed Overall/For defaults for types 2, 8, 25 (zero calls for those defaults). Team response sizes ≈9 KB per table; live page load itself cost 24 requests (1 doc, 16 scripts, 7 XHR).</p>
+
+    <h3>2.4 Player statistics page — verified live endpoints</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Player statistics request matrix per stage</caption>
+        <thead><tr><th>Tab</th><th>category / subcategory</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Summary</td><td><code>summary/all</code></td><td><code>isMinApp=false</code> returns 474 rows; default 10 rows/page</td></tr>
+          <tr><td>Offensive</td><td><code>summary/offensive</code></td><td>3 splits</td></tr>
+          <tr><td>Defensive</td><td><code>summary/defensive</code></td><td>3 splits</td></tr>
+          <tr><td>Passing</td><td><code>summary/passing</code></td><td>3 splits</td></tr>
+          <tr><td>xG</td><td><code>xg-stats/summary</code></td><td><code>incPens=true</code> All / <code>false</code> Exclude penalties; no against filter</td></tr>
+          <tr><td>Detailed</td><td>23 pairs (same 16 categories as team)</td><td><code>statsAccumulationType=1</code> Per 90; 23 × 3 splits = 69 calls</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Pagination trap:</strong> default returns 10 rows per call (30–48 pages per table). Override <code>numberOfPlayersToPick=1000&amp;page=1</code>; live Summary <code>isMinApp=false</code> returned 474 rows in 374,880 B with <code>totalPages=1</code>; Detailed <code>shots/zones</code> per-90 Overall returned 474 rows in 350,404 B. No Positional/Situational widgets exist on the player page; no <code>against</code>/<code>formation</code> params. <code>statsAccumulationType=1</code> live-proven per 90 (João Pedro shotsTotal 2.428571 vs 2.781818).</p>
+    <div class="callout">
+      <p><strong>Parameter encoding:</strong> the full builder query must be sent; a compact query omitting builder params returns an HTML error redirect (849 B). <code>teamIds</code> accepts comma-separated values on the season feed; pipe-separated <code>15|24</code> and empty <code>teamIds</code> error for the match candidate.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="ch3">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 03</p>
+      <h2>Architecture &amp; UML diagrams</h2>
+    </div>
+    <p class="lede">The target design keeps the Phase 0 local-only architecture: one headed browser session as the acquisition worker, immutable raw evidence in Bronze, SQLite WAL for job/checkpoint state, DuckDB for analytics. The key change is that the worker talks to the page’s authenticated <code>fetch</code> instead of clicking every tab, and match-centre data is parsed from one HTML document.</p>
+
+    <h3>Figure 1 · Component diagram</h3>
+    <figure>
+      <svg viewBox="0 0 760 360" role="img" aria-label="Component diagram of scheduler, browser worker, WhoScored endpoints, Bronze, SQLite, DuckDB, parsers">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6d6455"/></marker>
+        </defs>
+        <g font-family="Arial, sans-serif" font-size="11" fill="#211f1a">
+          <rect x="20" y="30" width="150" height="58" rx="4" fill="#efe2c8" stroke="#7a4f2a"/>
+          <text x="95" y="53" text-anchor="middle" font-weight="bold">OS Scheduler</text>
+          <text x="95" y="69" text-anchor="middle" font-size="9">Task Scheduler / cron</text>
+
+          <rect x="20" y="140" width="150" height="64" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="95" y="163" text-anchor="middle" font-weight="bold">SQLite WAL ops</text>
+          <text x="95" y="179" text-anchor="middle" font-size="9">scrape_jobs · events</text>
+          <text x="95" y="193" text-anchor="middle" font-size="9">stats_checkpoints</text>
+
+          <rect x="220" y="30" width="190" height="90" rx="4" fill="#e4ecdf" stroke="#496244"/>
+          <text x="315" y="53" text-anchor="middle" font-weight="bold">Single Worker</text>
+          <text x="315" y="69" text-anchor="middle" font-size="9">headed Patchright/Edge · offscreen</text>
+          <text x="315" y="83" text-anchor="middle" font-size="9">1 page · concurrency 1 · 2–5s jitter</text>
+          <text x="315" y="97" text-anchor="middle" font-size="9">route aborts · budget · stop on gate</text>
+
+          <rect x="460" y="20" width="270" height="56" rx="4" fill="#fbf8f1" stroke="#53687e"/>
+          <text x="595" y="42" text-anchor="middle" font-weight="bold">Match document</text>
+          <text x="595" y="58" text-anchor="middle" font-size="9">/Matches/{id}/Live/ → matchCentreData</text>
+
+          <rect x="460" y="96" width="270" height="88" rx="4" fill="#fbf8f1" stroke="#53687e"/>
+          <text x="595" y="116" text-anchor="middle" font-weight="bold">Feed endpoints (in-page fetch)</text>
+          <text x="595" y="132" text-anchor="middle" font-size="9">getteamstatistics · getplayerstatistics</text>
+          <text x="595" y="146" text-anchor="middle" font-size="9">stagestatfeed (JS array)</text>
+          <text x="595" y="160" text-anchor="middle" font-size="9">one table per call · all teams</text>
+          <text x="595" y="174" text-anchor="middle" font-size="9">numberOfPlayersToPick=1000</text>
+
+          <rect x="220" y="170" width="190" height="64" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="315" y="192" text-anchor="middle" font-weight="bold">Bronze (immutable)</text>
+          <text x="315" y="208" text-anchor="middle" font-size="9">raw HTML gzip · feed JSON gzip</text>
+          <text x="315" y="222" text-anchor="middle" font-size="9">stagestatfeed raw · SHA-256</text>
+
+          <rect x="20" y="260" width="190" height="70" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="115" y="282" text-anchor="middle" font-weight="bold">Parsers / validators</text>
+          <text x="115" y="298" text-anchor="middle" font-size="9">matchCentreData brace-match</text>
+          <text x="115" y="312" text-anchor="middle" font-size="9">stats JSON · JS-array safe parse</text>
+
+          <rect x="300" y="260" width="190" height="70" rx="4" fill="#e4ecdf" stroke="#496244"/>
+          <text x="395" y="282" text-anchor="middle" font-weight="bold">DuckDB analytics</text>
+          <text x="395" y="298" text-anchor="middle" font-size="9">player_match_stats · match_events</text>
+          <text x="395" y="312" text-anchor="middle" font-size="9">team/player season stats</text>
+
+          <rect x="560" y="260" width="170" height="70" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="645" y="282" text-anchor="middle" font-weight="bold">Observability</text>
+          <text x="645" y="298" text-anchor="middle" font-size="9">requests/table · bytes · latency</text>
+          <text x="645" y="312" text-anchor="middle" font-size="9">gate rate · checkpoints</text>
+
+          <line x1="95" y1="88" x2="95" y2="140" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="170" y1="59" x2="220" y2="59" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="315" y1="120" x2="315" y2="170" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="410" y1="59" x2="460" y2="48" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="410" y1="88" x2="460" y2="130" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="315" y1="234" x2="115" y2="260" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="210" y1="295" x2="300" y2="295" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="490" y1="295" x2="560" y2="295" stroke="#6d6455" marker-end="url(#arrow)"/>
+          <line x1="95" y1="204" x2="95" y2="260" stroke="#6d6455" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+          <text x="205" y="248" font-size="8" fill="#6d6455">raw only</text>
+        </g>
+      </svg>
+      <figcaption>One scheduler-triggered worker owns acquisition, Bronze landing, parsing, SQLite state, and DuckDB upserts. Feed calls are made from the already-loaded page context so cookies/fingerprint session apply without extra navigations.</figcaption>
+    </figure>
+
+    <h3>Figure 2 · Sequence diagram — one finished match (zero feed calls)</h3>
+    <figure>
+      <svg viewBox="0 0 760 390" role="img" aria-label="Sequence diagram for post-match acquisition and parse">
+        <defs><marker id="arrow2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6d6455"/></marker></defs>
+        <g font-family="Arial, sans-serif" font-size="10" fill="#211f1a">
+          <rect x="10" y="10" width="100" height="34" rx="3" fill="#efe2c8" stroke="#7a4f2a"/><text x="60" y="31" text-anchor="middle" font-weight="bold">Scheduler</text>
+          <rect x="160" y="10" width="110" height="34" rx="3" fill="#e4ecdf" stroke="#496244"/><text x="215" y="31" text-anchor="middle" font-weight="bold">Worker</text>
+          <rect x="330" y="10" width="110" height="34" rx="3" fill="#fbf8f1" stroke="#53687e"/><text x="385" y="31" text-anchor="middle" font-weight="bold">WhoScored</text>
+          <rect x="500" y="10" width="110" height="34" rx="3" fill="#fbf8f1" stroke="#8f816c"/><text x="555" y="31" text-anchor="middle" font-weight="bold">Bronze</text>
+          <rect x="640" y="10" width="110" height="34" rx="3" fill="#fbf8f1" stroke="#8f816c"/><text x="695" y="31" text-anchor="middle" font-weight="bold">SQLite / DuckDB</text>
+          <g stroke="#b9ad98" stroke-dasharray="3 3"><line x1="60" y1="44" x2="60" y2="380"/><line x1="215" y1="44" x2="215" y2="380"/><line x1="385" y1="44" x2="385" y2="380"/><line x1="555" y1="44" x2="555" y2="380"/><line x1="695" y1="44" x2="695" y2="380"/></g>
+          <g stroke="#6d6455" marker-end="url(#arrow2)">
+            <line x1="60" y1="70" x2="215" y2="70"/>
+            <line x1="215" y1="100" x2="385" y2="100"/>
+            <line x1="385" y1="128" x2="215" y2="128"/>
+            <line x1="215" y1="158" x2="555" y2="158"/>
+            <line x1="215" y1="188" x2="695" y2="188"/>
+            <line x1="555" y1="218" x2="215" y2="218"/>
+            <line x1="215" y1="250" x2="695" y2="250"/>
+            <line x1="695" y1="278" x2="215" y2="278"/>
+            <line x1="215" y1="310" x2="695" y2="310"/>
+          </g>
+          <g font-size="9">
+            <text x="138" y="64" text-anchor="middle">run due jobs</text>
+            <text x="300" y="94" text-anchor="middle">GET /Matches/{id}/Live/ (1 req)</text>
+            <text x="300" y="122" text-anchor="middle">HTML + matchCentreData</text>
+            <text x="385" y="152" text-anchor="middle">write raw HTML gzip + SHA-256</text>
+            <text x="455" y="182" text-anchor="middle">mark fetched (in_progress → fetched)</text>
+            <text x="385" y="212" text-anchor="middle">verified raw bytes</text>
+            <text x="455" y="244" text-anchor="middle">parse players/events → upsert player_match_stats + match_events</text>
+            <text x="455" y="272" text-anchor="middle">DuckDB COMMIT</text>
+            <text x="455" y="304" text-anchor="middle">mark parsed (fetched → parsed)</text>
+            <text x="450" y="345" text-anchor="middle" font-weight="bold" fill="#496244">Player Statistics 4 tabs × 2 teams + Chalkboard derived locally — 0 feed calls</text>
+          </g>
+        </g>
+      </svg>
+      <figcaption>Crash-safe order preserved: raw HTML in Bronze before parsing; SQLite fetched before parse; DuckDB commit before SQLite parsed. Player Statistics and Chalkboard are pure projections of matchCentreData.</figcaption>
+    </figure>
+
+    <h3>Figure 3 · Sequence diagram — team/player stats sweep</h3>
+    <figure>
+      <svg viewBox="0 0 760 360" role="img" aria-label="Sequence diagram for team and player stats sweep">
+        <defs><marker id="arrow3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6d6455"/></marker></defs>
+        <g font-family="Arial, sans-serif" font-size="10" fill="#211f1a">
+          <rect x="20" y="10" width="120" height="34" rx="3" fill="#efe2c8" stroke="#7a4f2a"/><text x="80" y="31" text-anchor="middle" font-weight="bold">Stats scheduler</text>
+          <rect x="220" y="10" width="150" height="34" rx="3" fill="#e4ecdf" stroke="#496244"/><text x="295" y="31" text-anchor="middle" font-weight="bold">Worker + page session</text>
+          <rect x="460" y="10" width="130" height="34" rx="3" fill="#fbf8f1" stroke="#53687e"/><text x="525" y="31" text-anchor="middle" font-weight="bold">Feed endpoints</text>
+          <rect x="640" y="10" width="100" height="34" rx="3" fill="#fbf8f1" stroke="#8f816c"/><text x="690" y="31" text-anchor="middle" font-weight="bold">Store</text>
+          <g stroke="#b9ad98" stroke-dasharray="3 3"><line x1="80" y1="44" x2="80" y2="350"/><line x1="295" y1="44" x2="295" y2="350"/><line x1="525" y1="44" x2="525" y2="350"/><line x1="690" y1="44" x2="690" y2="350"/></g>
+          <g stroke="#6d6455" marker-end="url(#arrow3)">
+            <line x1="80" y1="70" x2="295" y2="70"/>
+            <line x1="295" y1="100" x2="525" y2="100"/>
+            <line x1="525" y1="128" x2="295" y2="128"/>
+            <line x1="295" y1="158" x2="690" y2="158"/>
+            <line x1="295" y1="190" x2="525" y2="190"/>
+            <line x1="525" y1="218" x2="295" y2="218"/>
+            <line x1="295" y1="248" x2="690" y2="248"/>
+            <line x1="295" y1="280" x2="690" y2="280"/>
+          </g>
+          <g font-size="9">
+            <text x="188" y="64" text-anchor="middle">sweep(stage, plan)</text>
+            <text x="410" y="94" text-anchor="middle">1 page load → authenticated session (reuse)</text>
+            <text x="410" y="122" text-anchor="middle">page ready</text>
+            <text x="492" y="152" text-anchor="middle">in-page fetch table 1 (1 req, 2–5s jitter)</text>
+            <text x="410" y="184" text-anchor="middle">response JSON / JS array</text>
+            <text x="410" y="212" text-anchor="middle">raw archive gzip + hash + parse/upsert</text>
+            <text x="492" y="242" text-anchor="middle">checkpoint table done</text>
+            <text x="492" y="274" text-anchor="middle">loop next table; budget cap; stop on gate</text>
+            <text x="410" y="320" text-anchor="middle" font-weight="bold" fill="#496244">Team 86–118 calls/stage · Player 84–87 calls/stage · one session, no UI clicks</text>
+          </g>
+        </g>
+      </svg>
+      <figcaption>Stats sweeps reuse one authenticated page for many table calls; each table is checkpointed independently so a crash resumes at the next table rather than repeating a stage.</figcaption>
+    </figure>
+
+    <h3>Figure 4 · Class / entity diagram — target storage</h3>
+    <figure>
+      <svg viewBox="0 0 760 390" role="img" aria-label="Entity diagram of scrape jobs, raw captures, match stats, events, season stats, checkpoints">
+        <g font-family="Arial, sans-serif" font-size="10" fill="#211f1a">
+          <rect x="20" y="20" width="200" height="100" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="120" y="42" text-anchor="middle" font-weight="bold">scrape_jobs (SQLite)</text>
+          <text x="30" y="60" font-size="9">PK whoscored_match_id</text>
+          <text x="30" y="74" font-size="9">status · fetch_attempts</text>
+          <text x="30" y="88" font-size="9">parse_attempts · extra_time_checks</text>
+          <text x="30" y="102" font-size="9">raw_path · raw_sha256</text>
+
+          <rect x="280" y="20" width="200" height="100" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="380" y="42" text-anchor="middle" font-weight="bold">raw_capture (Bronze)</text>
+          <text x="290" y="60" font-size="9">PK capture_id</text>
+          <text x="290" y="74" font-size="9">kind: match_html | feed_json | js_array</text>
+          <text x="290" y="88" font-size="9">path · sha256 · bytes · url</text>
+          <text x="290" y="102" font-size="9">captured_at · stage_id</text>
+
+          <rect x="540" y="20" width="200" height="100" rx="4" fill="#fbf8f1" stroke="#8f816c"/>
+          <text x="640" y="42" text-anchor="middle" font-weight="bold">stats_checkpoints (SQLite)</text>
+          <text x="550" y="60" font-size="9">PK (stage_id, category,</text>
+          <text x="550" y="74" font-size="9">subcategory, field, accum, filter)</text>
+          <text x="550" y="88" font-size="9">status · content_sha256</text>
+          <text x="550" y="102" font-size="9">last_fetched_at · attempts</text>
+
+          <rect x="20" y="170" width="200" height="120" rx="4" fill="#e4ecdf" stroke="#496244"/>
+          <text x="120" y="192" text-anchor="middle" font-weight="bold">player_match_stats</text>
+          <text x="30" y="210" font-size="9">PK (whoscored_match_id,</text>
+          <text x="30" y="224" font-size="9">whoscored_player_id)</text>
+          <text x="30" y="238" font-size="9">team_id · side · position</text>
+          <text x="30" y="252" font-size="9">is_starter · appeared</text>
+          <text x="30" y="266" font-size="9">35 additive counts · ratios</text>
+          <text x="30" y="280" font-size="9">rating · raw_sha256</text>
+
+          <rect x="280" y="170" width="200" height="120" rx="4" fill="#e4ecdf" stroke="#496244"/>
+          <text x="380" y="192" text-anchor="middle" font-weight="bold">match_events</text>
+          <text x="290" y="210" font-size="9">PK (whoscored_match_id,</text>
+          <text x="290" y="224" font-size="9">event_id, source_id)</text>
+          <text x="290" y="238" font-size="9">minute · expanded_minute · period</text>
+          <text x="290" y="252" font-size="9">team_id · player_id · type</text>
+          <text x="290" y="266" font-size="9">x · y · end_x · end_y</text>
+          <text x="290" y="280" font-size="9">qualifiers · raw_sha256</text>
+
+          <rect x="540" y="170" width="200" height="120" rx="4" fill="#e4ecdf" stroke="#496244"/>
+          <text x="640" y="192" text-anchor="middle" font-weight="bold">season stats</text>
+          <text x="550" y="210" font-size="9">team_season_stats</text>
+          <text x="550" y="224" font-size="9">PK (stage_id, category, subcategory,</text>
+          <text x="550" y="238" font-size="9">field, accumulation, team_id)</text>
+          <text x="550" y="252" font-size="9">player_season_stats</text>
+          <text x="550" y="266" font-size="9">PK (stage_id, category, subcategory,</text>
+          <text x="550" y="280" font-size="9">field, accumulation, player_id)</text>
+
+          <rect x="280" y="320" width="200" height="50" rx="4" fill="#fbf8f1" stroke="#53687e"/>
+          <text x="380" y="342" text-anchor="middle" font-weight="bold">standings_snapshots</text>
+          <text x="380" y="358" text-anchor="middle" font-size="9">daily Overall full-table slice</text>
+
+          <line x1="220" y1="70" x2="280" y2="70" stroke="#6d6455"/>
+          <line x1="220" y1="230" x2="280" y2="230" stroke="#6d6455"/>
+          <line x1="480" y1="70" x2="540" y2="70" stroke="#6d6455"/>
+          <line x1="480" y1="230" x2="540" y2="230" stroke="#6d6455"/>
+        </g>
+      </svg>
+      <figcaption>Bronze keeps immutable raw bytes; DuckDB tables are derived and rebuildable; SQLite owns job/checkpoint state. Events use composite uniqueness to handle source ID collisions; season stats are keyed by all request dimensions.</figcaption>
+    </figure>
+
+    <h3>Figure 5 · State machine — request/table checkpoint</h3>
+    <figure>
+      <svg viewBox="0 0 760 180" role="img" aria-label="State machine for table fetch checkpoint">
+        <defs><marker id="arrow4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6d6455"/></marker></defs>
+        <g font-family="Arial, sans-serif" font-size="10" fill="#211f1a">
+          <rect x="20" y="60" width="120" height="46" rx="23" fill="#fbf8f1" stroke="#8f816c"/><text x="80" y="87" text-anchor="middle">pending</text>
+          <rect x="200" y="60" width="140" height="46" rx="6" fill="#efe2c8" stroke="#7a4f2a"/><text x="270" y="80" text-anchor="middle" font-weight="bold">fetching</text><text x="270" y="95" text-anchor="middle" font-size="8">1 request · paced</text>
+          <rect x="410" y="60" width="140" height="46" rx="6" fill="#e4ecdf" stroke="#496244"/><text x="480" y="80" text-anchor="middle" font-weight="bold">parsed</text><text x="480" y="95" text-anchor="middle" font-size="8">raw gzip + upsert</text>
+          <rect x="620" y="60" width="110" height="46" rx="6" fill="#e4ecdf" stroke="#496244"/><text x="675" y="87" text-anchor="middle" font-weight="bold">done</text>
+          <line x1="140" y1="83" x2="200" y2="83" stroke="#6d6455" marker-end="url(#arrow4)"/>
+          <line x1="340" y1="83" x2="410" y2="83" stroke="#6d6455" marker-end="url(#arrow4)"/>
+          <line x1="550" y1="83" x2="620" y2="83" stroke="#6d6455" marker-end="url(#arrow4)"/>
+          <path d="M270 60 C270 20, 80 20, 80 60" fill="none" stroke="#6d6455" marker-end="url(#arrow4)"/>
+          <text x="175" y="24" text-anchor="middle" font-size="8">403/429/gate/timeout → backoff + stop run</text>
+          <path d="M480 106 C480 150, 80 150, 80 106" fill="none" stroke="#6d6455" marker-end="url(#arrow4)"/>
+          <text x="280" y="160" text-anchor="middle" font-size="8">parse error → retry budget; checkpoint prevents duplicate work</text>
+        </g>
+      </svg>
+      <figcaption>Each table is its own state machine. A gate/403/429 stops the run cleanly; a parse failure retries without re-fetching raw bytes; a completed table never repeats in the same sweep.</figcaption>
+    </figure>
+  </section>
+
+  <section class="chapter" id="ch4">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 04</p>
+      <h2>Napkin math for data engineers</h2>
+    </div>
+    <p class="lede">The arithmetic below uses measured observations where available and explicit assumptions otherwise. Formulas are written so assumptions can be replaced when live measurements grow beyond single samples.</p>
+
+    <h3>4.1 Per-match facts and storage</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Measured match facts (4 finished matches, 4 leagues)</caption>
+        <thead><tr><th>Metric</th><th class="num">Observed range</th><th>Formula / use</th></tr></thead>
+        <tbody>
+          <tr><td>Match HTML</td><td class="num">1.36–1.49 MB</td><td>× matches = raw Bronze</td></tr>
+          <tr><td>Match HTML gzip</td><td class="num">134–147 KB</td><td>× matches = compressed Bronze</td></tr>
+          <tr><td><code>matchCentreData</code> compact JSON</td><td class="num">1.04–1.16 MB</td><td>76–78% of HTML</td></tr>
+          <tr><td><code>matchCentreData</code> gzip</td><td class="num">90–100 KB</td><td>extracted JSON storage if kept</td></tr>
+          <tr><td>Players per match</td><td class="num">40–51</td><td>20–26 per side; only ~30 non-empty stats</td></tr>
+          <tr><td>Events per match</td><td class="num">1,429–1,608</td><td>event grain ~1,500/match</td></tr>
+          <tr><td>JSON parse time</td><td class="num">29–49 ms</td><td>Python json.loads of extracted object</td></tr>
+          <tr><td>Page latency</td><td class="num">7.4–10.1 s</td><td>single samples; p50/p95 needed later</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <pre><code>Raw Bronze / season   = 2,500 × 1.41 MB = 3.53 GB
+Gzipped Bronze / season = 2,500 × 138 KB = 345 MB
+Player rows / season  = 2,500 × 40 players = 100,000 rows
+Event rows / season   = 2,500 × 1,500 events = 3.75M rows
+Parsed event storage (narrow ~120 B/row) = 3.75M × 120 B ≈ 450 MB
+</code></pre>
+    <p class="mini">These match the spec’s 3.75M-row estimate: that number is the event grain, not the player grain. Player-grain tables are ~100k rows/season; Chalkboard/event tables are the large analytical surface. Raw Bronze gzip stays far smaller than event rows if events are not duplicated in full.</p>
+
+    <h3>4.2 Requests per stage — the core budget</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Request counts per stage (12 competitions in scope)</caption>
+        <thead><tr><th>Workload</th><th class="num">Calls / stage</th><th class="num">12 stages</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Team Summary/Defensive/Offensive (3 splits each)</td><td class="num">9</td><td class="num">108</td><td>3 tabs × 3 splits</td></tr>
+          <tr><td>Team xG — 1 state (All)</td><td class="num">3</td><td class="num">36</td><td>3 splits</td></tr>
+          <tr><td>Team xG — 3 named states</td><td class="num">9</td><td class="num">108</td><td>All / Exclude penalties / Against</td></tr>
+          <tr><td>Team xG — full 2×2</td><td class="num">12</td><td class="num">144</td><td>incPens × against</td></tr>
+          <tr><td>Team Detailed per-90 (23 pairs × 3 splits)</td><td class="num">69</td><td class="num">828</td><td><code>statsAccumulationType=1</code></td></tr>
+          <tr><td>Positional/Situational — defaults</td><td class="num">5</td><td class="num">60</td><td>types 2/8/25 embedded; 6,7,3,11,18 fetched</td></tr>
+          <tr><td>Positional/Situational — full states</td><td class="num">31</td><td class="num">372</td><td>all field × against states</td></tr>
+          <tr><td><strong>Team total</strong> (xG All + default pos/sit)</td><td class="num"><strong>86</strong></td><td class="num"><strong>1,032</strong></td><td>81 core + 5</td></tr>
+          <tr><td><strong>Team total</strong> (3 xG + default pos/sit)</td><td class="num"><strong>92</strong></td><td class="num"><strong>1,104</strong></td><td>87 core + 5</td></tr>
+          <tr><td><strong>Team total</strong> (4 xG + full pos/sit)</td><td class="num"><strong>121</strong></td><td class="num"><strong>1,452</strong></td><td>90 core + 31</td></tr>
+          <tr><td>Player Summary/Offensive/Defensive/Passing + xG All</td><td class="num">15</td><td class="num">180</td><td>5 tables × 3 splits</td></tr>
+          <tr><td>Player xG both states (All + Exclude pens)</td><td class="num">18</td><td class="num">216</td><td>6 tables × 3 splits</td></tr>
+          <tr><td>Player Detailed per-90 (23 × 3)</td><td class="num">69</td><td class="num">828</td><td>full-table call each</td></tr>
+          <tr><td><strong>Player total</strong> (xG All)</td><td class="num"><strong>84</strong></td><td class="num"><strong>1,008</strong></td><td>15 + 69</td></tr>
+          <tr><td><strong>Player total</strong> (xG both)</td><td class="num"><strong>87</strong></td><td class="num"><strong>1,044</strong></td><td>18 + 69</td></tr>
+          <tr><td><strong>Team + Player full sweep</strong> (86 + 84)</td><td class="num"><strong>170</strong></td><td class="num"><strong>2,040</strong></td><td>one sweep of all 12 stages</td></tr>
+          <tr><td><strong>Team + Player full</strong> (121 + 87)</td><td class="num"><strong>208</strong></td><td class="num"><strong>2,496</strong></td><td>max state matrix</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>4.3 Runtime, RPS, and monthly schedules</h3>
+    <pre><code>Throughput (single worker) = 1 / pacing_seconds
+  pacing 2 s → max 0.50 RPS
+  pacing 2.5 s → max 0.40 RPS
+  pacing 3 s → max 0.33 RPS
+  pacing 5 s → max 0.20 RPS
+
+Sweep time = calls × (pacing + response_latency)
+Team+Player 170 calls × 2.5 s ≈ 425 s ≈ 7.1 min per stage (latency ~0.6 s extra)
+12 stages × 7.1 min ≈ 85 min per full all-league sweep
+</code></pre>
+    <div class="table-wrap">
+      <table>
+        <caption>Monthly scenarios (assumptions: 12 stages, 10 matchdays/month, 250 matches/month, 2.5 s pacing)</caption>
+        <thead><tr><th>Schedule</th><th class="num">Requests / month</th><th class="num">Active time</th><th class="num">Avg RPS</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>Full team+player sweep on every matchday (170/stage)</td><td class="num">20,400</td><td class="num">≈14.2 h</td><td class="num">0.008</td><td>Primary sync; fits comfortably in month</td></tr>
+          <tr><td>Daily heartbeat core only (team 12 + player 5 = 17/stage)</td><td class="num">6,120</td><td class="num">≈4.3 h</td><td class="num">0.002</td><td>Catches corrections; small footprint</td></tr>
+          <tr><td>Full sweep daily (170/stage × 12 × 30)</td><td class="num">61,200</td><td class="num">≈42.5 h</td><td class="num">0.024</td><td>Unnecessary exposure; avoid</td></tr>
+          <tr><td>Match pages (250 matches/month × 1 request)</td><td class="num">250</td><td class="num">≈0.8 h</td><td class="num">—</td><td>One document per match; 0 feed calls</td></tr>
+          <tr><td>Combined recommended (matchday full + heartbeat + matches)</td><td class="num">≈26,770</td><td class="num">≈19.3 h</td><td class="num">0.010</td><td>≈6% of month active; single worker</td></tr>
+          <tr><td>Max-state monthly (208/stage × 12 × 10 matchdays)</td><td class="num">24,960</td><td class="num">≈17.3 h</td><td class="num">0.010</td><td>Only if all filter states truly needed</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="mini">Average RPS is low; the risk is burst pacing and gate persistence, not monthly volume. Keep peak RPS ≤ 0.5 by construction (one worker, 2–5 s jitter) and never parallelise from one IP.</p>
+
+    <h3>4.4 Bandwidth &amp; storage</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Measured payloads and projected monthly footprint</caption>
+        <thead><tr><th>Asset</th><th class="num">Measured unit</th><th class="num">Per full all-league sweep</th><th class="num">Per season / month</th></tr></thead>
+        <tbody>
+          <tr><td>Match HTML raw</td><td class="num">1.41 MB</td><td class="num">—</td><td class="num">3.53 GB / 250 matches ≈ 353 MB</td></tr>
+          <tr><td>Match HTML gzip</td><td class="num">138 KB</td><td class="num">—</td><td class="num">345 MB / 34.5 MB</td></tr>
+          <tr><td>Team stats JSON (~9 KB × 170 calls)</td><td class="num">≈9 KB</td><td class="num">≈1.5 MB</td><td class="num">≈15 MB / 10 matchdays</td></tr>
+          <tr><td>Player stats full table (~350–375 KB × 69 Detailed + core)</td><td class="num">≈350 KB</td><td class="num">≈24–27 MB raw</td><td class="num">≈240–270 MB / 10 matchdays</td></tr>
+          <tr><td>Player full-table gzip (~8–10×)</td><td class="num">≈40 KB</td><td class="num">≈3 MB</td><td class="num">≈30 MB / 10 matchdays</td></tr>
+          <tr><td>Positional/Situational JS arrays</td><td class="num">0.8–3 KB</td><td class="num">&lt;0.1 MB</td><td class="num">trivial</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <p><strong>Bandwidth trap:</strong> full-table player Detailed responses are ~350 KB each because they include all 474 players. 69 Detailed calls ≈ 24 MB raw per stage, ~290 MB raw per all-league sweep. Gzip in Bronze and consider fetching player Detailed on a lower cadence than match pages; pagination is worse for RPS (48 calls × ~8 KB = ~384 KB, 47 extra requests).</p>
+    </div>
+
+    <h3>4.5 Interactive budget calculator</h3>
+    <div class="calc">
+      <h3>Plug in your assumptions</h3>
+      <div class="calc-grid">
+        <div class="calc-inputs">
+          <label>Competitions / stages <input id="c-stages" type="number" min="1" max="50" value="12"></label>
+          <label>Team calls / stage <input id="c-team" type="number" min="1" max="300" value="86"></label>
+          <label>Player calls / stage <input id="c-player" type="number" min="1" max="300" value="84"></label>
+          <label>Full sweeps / month <input id="c-sweeps" type="number" min="0" max="31" value="10"></label>
+          <label>Heartbeat calls / stage / day <input id="c-heartbeat" type="number" min="0" max="100" value="17"></label>
+          <label>Pacing (seconds) <input id="c-pacing" type="number" min="1.2" max="10" step="0.1" value="2.5"></label>
+          <label>Matches / month <input id="c-matches" type="number" min="0" max="10000" value="250"></label>
+          <label>Match HTML MB <input id="c-html" type="number" min="0.5" max="3" step="0.01" value="1.41"></label>
+          <label>Match HTML gzip KB <input id="c-gzip" type="number" min="20" max="1000" value="138"></label>
+          <label>Player rows / match <input id="c-players" type="number" min="20" max="60" value="40"></label>
+        </div>
+        <div class="calc-results" aria-live="polite">
+          <div class="metric"><span>Requests / full sweep</span><strong id="o-sweep">2,040</strong><small>all stages</small></div>
+          <div class="metric"><span>Requests / month</span><strong id="o-month">26,770</strong><small>sweeps + heartbeat + matches</small></div>
+          <div class="metric"><span>Active time / month</span><strong id="o-time">18.6 h</strong><small>at chosen pacing</small></div>
+          <div class="metric"><span>Max RPS</span><strong id="o-rps">0.40</strong><small>single worker</small></div>
+          <div class="metric"><span>Match Bronze gzip / season</span><strong id="o-bronze">345 MB</strong><small>2,500 matches × 138 KB</small></div>
+          <div class="metric"><span>Match HTML raw / season</span><strong id="o-raw">3.53 GB</strong><small>if stored uncompressed</small></div>
+          <div class="metric"><span>Player rows / season</span><strong id="o-rows">100,000</strong><small>40 players × 2,500 matches</small></div>
+          <div class="metric"><span>Event rows / season</span><strong id="o-events">3.75M</strong><small>1,500 events × 2,500 matches</small></div>
+        </div>
+      </div>
+      <p class="mini" id="o-formula" style="margin:10px 0 0"></p>
+    </div>
+  </section>
+
+  <section class="chapter" id="ch5">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 05</p>
+      <h2>Efficiency blueprint: fewer requests, same data</h2>
+    </div>
+    <p class="lede">The goal is not “scrape less data” — it is “obtain every table with the minimum number of HTTP requests and the minimum risk to the IP”. Six levers do almost all the work.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Lever 1 · One match document</h3>
+        <p>One <code>/Matches/{id}/Live/</code> GET per finished match gives <code>matchCentreData</code>: players, stats, events, qualifiers, coordinates, formations, zones, status. Derive all 8 Player Statistics tables and the Chalkboard locally. <strong>0 feed calls per match.</strong></p>
+      </div>
+      <div class="card">
+        <h3>Lever 2 · In-page credentialed fetch</h3>
+        <p>Load the team/player page once per run to establish cookies/fingerprint; then call <code>getteamstatistics</code>, <code>getplayerstatistics</code>, and <code>stagestatfeed</code> via <code>page.evaluate(fetch(..., {credentials:'include'}))</code>. One request per table; no UI clicking or page reloads.</p>
+      </div>
+      <div class="card">
+        <h3>Lever 3 · Kill pagination</h3>
+        <p>Always send <code>numberOfPlayersToPick=1000&amp;page=1</code> and <code>isMinApp=false</code> for full player tables. Live: 474 rows in one call instead of 30–48 pages; saves ~47 requests per Detailed table.</p>
+      </div>
+      <div class="card">
+        <h3>Lever 4 · Only required states</h3>
+        <p>xG has 2 independent toggles (<code>incPens</code>, <code>against</code>) → 3 named states = 9 calls/stage vs 12 for full 2×2. Positional/Situational defaults 5 calls vs 31 full. Embedded Overall/For defaults for types 2, 8, 25 cost 0 calls.</p>
+      </div>
+      <div class="card">
+        <h3>Lever 5 · Matchday scheduling</h3>
+        <p>Full team+player sweep on matchday finalization (10/month) + small daily heartbeat (17 calls/stage) catches corrections. Do not run full 170-call sweeps daily: 61,200 vs 26,770 requests/month.</p>
+      </div>
+      <div class="card">
+        <h3>Lever 6 · Checkpoint, hash, dedupe</h3>
+        <p>Checkpoint each <code>(stage, category, subcategory, field, accumulation, filter)</code>; hash response content; skip upsert when unchanged; resume after crash at next table. Stops repeat work and gives a truthful audit trail.</p>
+      </div>
+    </div>
+
+    <h3>Politeness &amp; anti-block policy</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Operational guardrails</caption>
+        <thead><tr><th>Guardrail</th><th>Rule</th><th>Evidence / rationale</th></tr></thead>
+        <tbody>
+          <tr><td>Robots.txt</td><td>Re-check before each season; only allowed paths; no <code>/accounts/</code>, <code>/predictions/</code>, <code>/users/</code></td><td>Checked 2026-12-22: 3 disallow lines; match/stage paths allowed</td></tr>
+          <tr><td>Concurrency</td><td>Single worker, one browser, one page; never parallel from same IP</td><td>Gate trips after rapid requests, persists minutes</td></tr>
+          <tr><td>Pacing</td><td>2–5 s random jitter between feed calls; never below 1.2 s floor</td><td>Old measured sweeps used 1.2 s; spec recommends 2–5 s jitter</td></tr>
+          <tr><td>Budget</td><td>Per-run request ceiling; stop on 403/429/gate; no retry storm</td><td>Phase 0 spec; Swarm probes respected caps; no gate seen</td></tr>
+          <tr><td>Browser</td><td>Headed offscreen Edge/Patchright persistent context; temp profile; route-abort images/media/fonts/CSS/ads/accounts/cloudflare</td><td>Headless got 403; headed worked; ~840 MB with lite args</td></tr>
+          <tr><td>Memory hygiene</td><td>Close/recreate context every 10–15 matches; block assets; renderer-process-limit=1</td><td>Spec; measured ~876→841 MB</td></tr>
+          <tr><td>Truthful errors</td><td>Stop on gate/403/429; retry only transient 5xx/timeout; log exact error code</td><td>Spec fetch policy; Phase 0 events</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Request-budget enforcement design</h3>
+    <pre><code># per-run budget example (team sweep)
+budget = RequestBudget(max_calls=200, pacing_s=(2.0, 5.0), stop_on={403,429,503})
+plan   = build_plan(stage_id=25544, xg_states=3, detailed=True, per90=True, pos_sit="default")
+# → 92 calls: 9 core + 9 xG + 69 detailed + 5 pos/sit
+for table in plan:
+    if checkpoint.done(table): continue
+    if not budget.consume(): stop_cleanly()
+    resp = page.evaluate(fetch_json_or_js_array(table.url))
+    if is_gate(resp): stop_cleanly(reason="gate")
+    raw = archive_gzip(resp.body, sha256)
+    rows = parse(table, resp.body)
+    duckdb.upsert(table, rows, raw_sha256=raw.sha256)
+    checkpoint.mark_done(table, content_sha256=raw.sha256)
+    sleep(random.uniform(2.0, 5.0))</code></pre>
+    <p class="mini">Store one raw archive per table response (gzip) so parser fixes replay locally. For match pages, archive raw HTML gzip + extracted metadata; keep raw HTML as the authoritative source artifact.</p>
+  </section>
+
+  <section class="chapter" id="ch6">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 06</p>
+      <h2>Implementation plan &amp; acceptance gates</h2>
+    </div>
+    <p class="lede">Implementation splits into four workstreams that preserve Phase 0 invariants: raw source first, state/checkpoint in SQLite, idempotent upserts in DuckDB, and a single headed acquisition worker.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>Phased delivery plan</caption>
+        <thead><tr><th>Phase</th><th>Deliverable</th><th>Files / modules</th><th>Acceptance gate</th></tr></thead>
+        <tbody>
+          <tr><td><strong>1.1 Match centre</strong></td><td>Raw HTML Bronze gzip, strict matchCentreData parser, player match stats (35 counts + derived ratios + rating), events/chalkboard table, 4 tabs derived locally</td><td><code>models.py</code>, <code>match_parser.py</code>, <code>bronze.py</code>, <code>analytics.py</code>, <code>pipeline.py</code>, fixtures from 4 leagues</td><td>One real match end-to-end with 0 feed calls; all 4 tabs/teams and 16 chalkboard categories derived; composite <code>(id,eventId)</code> uniqueness; replay from raw works</td></tr>
+          <tr><td><strong>1.2 Team stats</strong></td><td>Plan builder for Summary/Defensive/Offensive/xG/Detailed per-90/Positional/Situational; in-page fetch; JS-array parser; raw archive gzip; checkpoints</td><td><code>stats_client.py</code>, <code>stats_parser.py</code>, <code>plans.py</code>, SQLite <code>stats_checkpoints</code></td><td>One stage sweep matches planned call count; all 20 teams/23 detailed pairs/31 positional states parse; hash dedupe skips unchanged; resume after kill</td></tr>
+          <tr><td><strong>1.3 Player stats</strong></td><td>Player Summary/Offensive/Defensive/Passing/xG/Detailed per-90; full-table <code>numberOfPlayersToPick=1000</code>; all splits; 23 detailed pairs</td><td><code>stats_client.py</code>, <code>stats_parser.py</code>, tests</td><td>One call returns 474 rows (not 48 pages); per-90 verified; all 23 pairs ×3 splits; gzip raw archive; checkpoint resume</td></tr>
+          <tr><td><strong>1.4 Scheduler &amp; ops</strong></td><td>Offscreen headed session helper, pacing/jitter, budget, route aborts, stop on gate, context recycling, CLI commands, runbook, metrics</td><td><code>browser_session.py</code>, <code>cli.py</code>, <code>settings.py</code>, docs/runbook, benchmark script</td><td>Concurrent run exits 5; gate stops run cleanly; monthly request/runtime metrics match plan; no IP block over soak</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Target schema additions (conceptual)</h3>
+    <pre><code>-- SQLite (ops)
+stats_checkpoints(
+  stage_id INTEGER, category TEXT, subcategory TEXT, field TEXT,
+  accumulation INTEGER, filter_key TEXT, status TEXT,
+  content_sha256 TEXT, last_fetched_at TEXT, attempts INTEGER,
+  PRIMARY KEY (stage_id, category, subcategory, field, accumulation, filter_key)
+);
+
+-- DuckDB (analytics)
+player_match_stats(whoscored_match_id, whoscored_player_id, whoscored_team_id,
+  side, shirt_no, player_name, position, is_starter, appeared,
+  possession_count, touches, passes_total, passes_accurate, passes_key,
+  shots_total, shots_on_target, shots_off_target, shots_blocked,
+  clearances, interceptions, aerials_total, aerials_won, tackles_total,
+  tackle_successful, fouls_committed, dribbles_won, dispossessed,
+  offsides_caught, saves_total, claims_high, parried_safe, parried_danger,
+  pass_success_pct, aerial_success_pct, tackle_success_pct, dribble_success_pct,
+  whoscored_rating, whoscored_rating_minute, raw_sha256, updated_at,
+  PRIMARY KEY (whoscored_match_id, whoscored_player_id)
+);
+match_events(whoscored_match_id, source_event_id, source_event_seq, ...,
+  PRIMARY KEY (whoscored_match_id, source_event_id, source_event_seq)
+);
+team_season_stats(stage_id, category, subcategory, field, accumulation, team_id, ...);
+player_season_stats(stage_id, category, subcategory, field, accumulation, player_id, ...);</code></pre>
+    <h3>Test &amp; verification matrix</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Parser contract tests</h3>
+        <ul>
+          <li>Four-league match fixtures: same 28 keys, status 6/7/2, 20–26 players/side, no xg/xa.</li>
+          <li>Player stats: additive sums, 4 ratio maps, corrupt <code>throwInAccuracy</code> derived from counts, sparse ratings max-minute.</li>
+          <li>Events: <code>(id,eventId)</code> uniqueness; <code>incidentEvents</code> dedupe; coordinate ranges.</li>
+          <li>JS-array <code>stagestatfeed</code> safe parse; no <code>eval</code>.</li>
+          <li>Full-table player response 474 rows; no pagination loops.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Operational tests</h3>
+        <ul>
+          <li>Budget stops at N calls; gate response stops run and records event.</li>
+          <li>Checkpoint resume after kill; hash dedupe skips unchanged upsert.</li>
+          <li>Offscreen headed browser does not disturb desktop; lock prevents overlap.</li>
+          <li>Request count per stage matches plan (86/92/121 team; 84/87 player).</li>
+          <li>Benchmark script records requests, bytes, latency, gate rate, memory.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout good">
+      <p><strong>Definition of done:</strong> one stage sweep runs end-to-end at the planned call count with no gate/403; one match page produces all 4 tabs ×2 teams + chalkboard events with zero feed calls; all raw artifacts replay locally; the monthly request/runtime/bandwidth metrics are recorded and compared against the Phase 0 baseline.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="ch7">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 07</p>
+      <h2>Risks, open decisions, and swarm log</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption>Risks and mitigations</caption>
+        <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+        <tbody>
+          <tr><td>Anti-bot gate / IP block</td><td>Single worker, 2–5 s jitter, budget cap, stop on 403/429/gate, matchday scheduling, no parallel probes</td></tr>
+          <tr><td>Endpoint change / schema drift</td><td>Strict Pydantic models, fixture tests from 4 leagues, raw Bronze replay, fail-fast on unknown fields/keys</td></tr>
+          <tr><td>Player detailed bandwidth</td><td>Gzip raw archive, full-table single call, lower cadence for detailed/positional, hash dedupe</td></tr>
+          <tr><td>Player stat semantics</td><td>Aggregate additive counts; recompute ratios; ignore corrupt <code>throwInAccuracy</code>; max-minute rating; document event-derived fields</td></tr>
+          <tr><td>Browser memory / disturbance</td><td>Offscreen persistent context, asset blocking, renderer limit, recycle every 10–15 matches; true sandbox VM/container if needed</td></tr>
+          <tr><td>Pagination explosion</td><td>Always <code>numberOfPlayersToPick=1000&amp;page=1</code>, <code>isMinApp=false</code></td></tr>
+          <tr><td>Event key collisions</td><td>Composite <code>(id,eventId)</code>; dedupe incidentEvents; test uniqueness</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Open decisions</h3>
+    <ol>
+      <li><strong>xG filter states:</strong> fetch 3 named states (9 calls/stage) or full 2×2 (12 calls/stage)? Recommendation: 3 named states (All, Exclude penalties, Against) for V1.</li>
+      <li><strong>Positional/Situational coverage:</strong> defaults only (5 calls/stage) or all field×against states (31 calls/stage)? Recommendation: defaults for V1; expand when a consumer needs it.</li>
+      <li><strong>Detailed/positional cadence:</strong> every matchday, weekly, or only when a stage changes? Recommendation: matchday for Detailed per-90; weekly for Positional/Situational.</li>
+      <li><strong>Event storage:</strong> store all 3.75M event rows/season in DuckDB or keep events only in raw Bronze and parse on demand? Recommendation: raw Bronze authoritative; store normalized match_events only if Chalkboard queries need it, partitioned by season/stage.</li>
+      <li><strong>Patchright Chromium vs system Edge:</strong> install Patchright Chromium for fingerprint consistency or use system Edge? Test both over a small sample before production.</li>
+      <li><strong>Player detailed bandwidth:</strong> full 474-row tables (~350 KB each) vs paginated smaller payloads; full-table wins on RPS, loses slightly on bytes. Recommendation: full-table single call.</li>
+    </ol>
+    <h3>Swarm log</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Swarm</th><th>Task</th><th>Outcome</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Endpoint archaeology (local)</td><td>Recovered old evidence pack and endpoint hypotheses; no standalone plan.</td></tr>
+          <tr><td>2</td><td>Live match-centre probe</td><td>Tabs, chalkboard inventory, loader findings; budget cap caveat.</td></tr>
+          <tr><td>3</td><td>Static endpoint/batching analysis</td><td>Detailed pair lists, xG filters, positional/situational types, player wiring.</td></tr>
+          <tr><td>4</td><td>Live team-statistics probe</td><td>Verified URLs/params, stagestatfeed live example, call counts.</td></tr>
+          <tr><td>5</td><td>Live player-statistics probe</td><td>Verified params, 23 detailed pairs, full-table batching, request totals.</td></tr>
+          <tr><td>6</td><td>Live match-player-stats probe</td><td>Official endpoint soft-404; generic feed returns season data; matchCentreData suffices; 1 doc / 0 feed calls.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="chapter" id="appendix">
+    <div class="chapter-head">
+      <p class="chapter-num">Appendix</p>
+      <h2>Exact endpoint/parameter reference</h2>
+    </div>
+    <h3>Match page</h3>
+    <pre><code>GET https://www.whoscored.com/Matches/{match_id}/Live/
+→ 301 → https://www.whoscored.com/matches/{match_id}/live/ (200 HTML)
+→ require.config.params["args"].matchCentreData
+→ matchCentreEventTypeJson (219 names), formationIdNameMappings</code></pre>
+    <h3>Team statistics</h3>
+    <pre><code>GET https://www.whoscored.com/statisticsfeed/1/getteamstatistics
+?category=summaryteam&subcategory=all&statsAccumulationType=0&field=Overall
+&tournamentOptions=&timeOfTheGameStart=&timeOfTheGameEnd=&teamIds=&stageId=25544
+&sortBy=Rating&sortAscending=&page=&numberOfTeamsToPick=&isCurrent=true&formation=
+&incPens=&against=
+
+# Tabs: summaryteam/all | summaryteam/defensive | summaryteam/offensive
+# xG: xg-teamstats/summary, sortBy=xG&sortAscending=false, incPens=true|false, against=false|true
+# Detailed: category=shots&subcategory=zones&statsAccumulationType=1
+#   timeOfTheGameStart=0&timeOfTheGameEnd=5&page=1&sortBy=Rating
+# 23 pairs: tackles/success, interception/success, fouls/type, cards/type,
+#   offsides/type, clearances/success, blocks/type, saves/shotzone,
+#   shots/zones|situations|accuracy|bodyparts,
+#   goals/zones|situations|bodyparts, dribbles/success,
+#   possession-loss/type, aerial/success, passes/length|type,
+#   key-passes/length|type, assists/type
+
+GET https://www.whoscored.com/stagestatfeed/{stageId}/stageteams/
+?against=0&field=0&teamId=-1&type=2
+# body is JS array literal; field 2=Overall,0=Home,1=Away; against 0=For,1=Against
+# types: 2 Attack Sides, 6 Shot Directions, 7 Shot Zones, 3 Action Zones,
+#        8 Goal Types, 11 Pass Types, 18 Card Situations, 25 teamsPlayed
+# embedded defaults: type2 touchChannels, type8 goalTypes, type25 teamsPlayed</code></pre>
+    <h3>Player statistics</h3>
+    <pre><code>GET https://www.whoscored.com/statisticsfeed/1/getplayerstatistics
+?category=summary&subcategory=all&statsAccumulationType=0&isCurrent=true
+&playerId=&teamIds=&matchId=&stageId=25544&tournamentOptions=2&sortBy=Rating
+&sortAscending=&age=&ageComparisonType=&appearances=&appearancesComparisonType=
+&field=Overall&nationality=&positionOptions=&timeOfTheGameEnd=&timeOfTheGameStart=
+&isMinApp=false&page=1&includeZeroValues=&numberOfPlayersToPick=1000&incPens=
+
+# Tabs: summary/all | summary/offensive | summary/defensive | summary/passing
+# xG: xg-stats/summary, incPens=true|false
+# Detailed: 23 pairs above, statsAccumulationType=1 (Per 90), field=Overall|Home|Away
+# Full table: numberOfPlayersToPick=1000&page=1&isMinApp=false → 474 rows</code></pre>
+    <h3>References</h3>
+    <ul>
+      <li><a href="v1-phase1.0-probe.md">v1-phase1.0-probe.md</a> — match page/status/player/event/standings probe.</li>
+      <li><a href="v1-scraping-endpoint-matrix.md">v1-scraping-endpoint-matrix.md</a> — condensed endpoint matrix.</li>
+      <li>Temp swarm reports: <code>match_centre_probe.md</code>, <code>team_stats_probe.md</code>, <code>player_stats_probe.md</code>, <code>match_player_stats_probe.md</code>, <code>endpoint_matrix.md</code>, <code>match_data_inventory.md</code>.</li>
+    </ul>
+    <div class="footer">
+      <p><strong>The WhoScored Scraping Atlas — Observations, Efficiency &amp; Implementation Plan</strong></p>
+      <p>Prepared 22 December 2026 · Based on six swarms and sequential budgeted live probes · Self-contained, offline-capable, printable. Use A−/A+ and Night controls for reading comfort.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var bar = document.getElementById("progress-bar");
+  var themeButton = document.getElementById("theme-toggle");
+  function safeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  if (safeGet("dd-atlas-theme") === "night") { root.setAttribute("data-theme", "night"); }
+  function syncTheme() { themeButton.textContent = root.getAttribute("data-theme") === "night" ? "Paper" : "Night"; }
+  syncTheme();
+  themeButton.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "night" ? "paper" : "night";
+    if (next === "night") { root.setAttribute("data-theme", "night"); } else { root.removeAttribute("data-theme"); }
+    safeSet("dd-atlas-theme", next); syncTheme();
+  });
+
+  var scale = parseFloat(safeGet("dd-atlas-font") || "1");
+  if (!isFinite(scale) || scale < 0.85 || scale > 1.4) { scale = 1; }
+  function applyScale() { root.style.setProperty("--font-scale", scale.toFixed(2)); safeSet("dd-atlas-font", scale.toFixed(2)); }
+  applyScale();
+  document.getElementById("font-dec").addEventListener("click", function () { scale = Math.max(0.85, scale - 0.05); applyScale(); });
+  document.getElementById("font-inc").addEventListener("click", function () { scale = Math.min(1.4, scale + 0.05); applyScale(); });
+
+  function updateProgress() {
+    var scrollable = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = scrollable > 0 ? window.scrollY / scrollable : 0;
+    bar.style.width = Math.max(0, Math.min(100, ratio * 100)).toFixed(1) + "%";
+  }
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  window.addEventListener("resize", updateProgress);
+  updateProgress();
+
+  var ids = {
+    stages: "c-stages", team: "c-team", player: "c-player", sweeps: "c-sweeps",
+    heartbeat: "c-heartbeat", pacing: "c-pacing", matches: "c-matches",
+    html: "c-html", gzip: "c-gzip", players: "c-players"
+  };
+  function val(key, fallback) {
+    var el = document.getElementById(ids[key]);
+    var n = parseFloat(el.value);
+    return isFinite(n) && n >= 0 ? n : fallback;
+  }
+  function fmt(n, digits) { return n.toLocaleString(undefined, { maximumFractionDigits: digits === undefined ? 0 : digits }); }
+  function recalc() {
+    var stages = val("stages", 12);
+    var team = val("team", 86);
+    var player = val("player", 84);
+    var sweeps = val("sweeps", 10);
+    var heartbeat = val("heartbeat", 17);
+    var pacing = Math.max(1.2, val("pacing", 2.5));
+    var matches = val("matches", 250);
+    var html = val("html", 1.41);
+    var gzipKB = val("gzip", 138);
+    var players = val("players", 40);
+
+    var perSweep = (team + player) * stages;
+    var monthly = perSweep * sweeps + heartbeat * stages * 30 + matches;
+    var activeSeconds = monthly * pacing + matches * 8; // feed pacing + ~8s match page
+    var activeHours = activeSeconds / 3600;
+    var maxRps = 1 / pacing;
+    var bronzeMB = matches * 10 * gzipKB / 1024; // 10-month season
+    var rawGB = matches * 10 * html / 1000;
+    var playerRows = matches * 10 * players;
+    var eventRows = matches * 10 * 1500;
+
+    document.getElementById("o-sweep").textContent = fmt(perSweep);
+    document.getElementById("o-month").textContent = fmt(monthly);
+    document.getElementById("o-time").textContent = fmt(activeHours, 1) + " h";
+    document.getElementById("o-rps").textContent = maxRps.toFixed(2);
+    document.getElementById("o-bronze").textContent = fmt(bronzeMB, 0) + " MB";
+    document.getElementById("o-raw").textContent = fmt(rawGB, 2) + " GB";
+    document.getElementById("o-rows").textContent = fmt(playerRows);
+    document.getElementById("o-events").textContent = fmt(eventRows / 1e6, 2) + "M";
+    document.getElementById("o-formula").textContent =
+      "Requests/month = (team + player) × stages × sweeps + heartbeat × stages × 30 + matches. " +
+      "Active time ≈ requests/month × pacing + matches × 8 s. Bronze gzip/season ≈ matches × 10 × gzipKB.";
+  }
+  Object.keys(ids).forEach(function (key) {
+    document.getElementById(ids[key]).addEventListener("input", recalc);
+  });
+  recalc();
+})();
+</script>
+</body>
+</html>

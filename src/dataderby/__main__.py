@@ -1,6 +1,4 @@
-"""``python -m dataderby`` entry point."""
-
-from __future__ import annotations
+"""Allow ``python -m dataderby`` to run the local CLI."""
 
 from dataderby.cli import main
 

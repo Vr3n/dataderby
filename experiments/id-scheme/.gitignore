@@ -1,4 +1,0 @@
-work/
-__pycache__/
-*.duckdb
-*.duckdb.wal

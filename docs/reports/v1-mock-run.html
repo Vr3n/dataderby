@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-Run Report — Offline Phase 1 Replay (no network)</title>
+<meta name="description" content="Self-contained animated technical report for the local-only Phase 1 mock run: pipeline rail, one-document fan-out, 2,040 to 180 request ledger, crash-safe resume, checkpoint keys, chalkboard scatter and searchable trace tables.">
+<script>document.documentElement.className = "js";</script>
+<style>
+  :root {
+    --desk: #d9d0c0;
+    --paper: #f6f1e6;
+    --paper-2: #fcf9f2;
+    --ink: #211f1a;
+    --muted: #6b6254;
+    --rule: #d5c9b5;
+    --rule-strong: #8c7e69;
+    --accent: #7a4f2a;
+    --accent-2: #3f6b63;
+    --accent-3: #5d6f4a;
+    --accent-4: #53687e;
+    --bad: #8a382b;
+    --bad-soft: #f3dfd9;
+    --warn: #87591d;
+    --warn-soft: #f3e8d2;
+    --good: #496244;
+    --good-soft: #e4ecdf;
+    --accent-soft: #efe2c8;
+    --shadow: 0 18px 48px rgba(44, 34, 20, .16);
+    --font-scale: 1;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-hover: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  html[data-theme="night"] {
+    --desk: #11100e;
+    --paper: #1c1a16;
+    --paper-2: #24211c;
+    --ink: #e9e2d3;
+    --muted: #aaa08e;
+    --rule: #39342b;
+    --rule-strong: #776d5d;
+    --accent: #d4aa70;
+    --accent-2: #8fc2b6;
+    --accent-3: #a9bd8f;
+    --accent-4: #9db7d2;
+    --bad: #e09a8b;
+    --bad-soft: #38241f;
+    --warn: #d4a45e;
+    --warn-soft: #352c1e;
+    --good: #9dbb95;
+    --good-soft: #243022;
+    --accent-soft: #332a1f;
+    --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--desk); color: var(--ink);
+    font-family: var(--serif); font-size: calc(16.5px * var(--font-scale)); line-height: 1.6;
+    -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  button, input, select { font: inherit; }
+  .skip-link { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--paper); color: var(--ink); padding: 8px 12px; border: 1px solid var(--ink); }
+  .skip-link:focus { left: 8px; }
+  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .progress-track { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 40; pointer-events: none; }
+  .progress-bar { height: 100%; width: 100%; background: var(--accent-2); transform: scaleX(0); transform-origin: left center; }
+  .topbar {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px clamp(12px, 4vw, 30px); background: color-mix(in srgb, var(--paper) 93%, transparent);
+    border-bottom: 1px solid var(--rule); backdrop-filter: blur(8px);
+    font-family: var(--sans); font-size: .74rem; letter-spacing: .03em;
+  }
+  .topbar-title { text-transform: uppercase; letter-spacing: .13em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+  .controls button {
+    min-height: 30px; background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); padding: 4px 9px; border-radius: 4px;
+    cursor: pointer; font-size: .7rem; letter-spacing: .02em;
+    transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-hover), border-color 150ms ease;
+  }
+  .controls button:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .controls button:hover { background: var(--accent-soft); }
+  }
+  .book {
+    max-width: 940px; margin: 20px auto 60px; padding: clamp(22px, 5.2vw, 56px) clamp(18px, 5.2vw, 56px) 64px;
+    background: radial-gradient(circle at 15% 8%, rgba(255, 255, 255, .32), transparent 36%), var(--paper);
+    border: 1px solid var(--rule); box-shadow: var(--shadow);
+  }
+  html[data-theme="night"] .book { background: var(--paper); }
+
+  /* Cover */
+  .cover { padding: 14px 0 26px; border-bottom: 2px solid var(--ink); }
+  .kicker { font-family: var(--sans); text-transform: uppercase; letter-spacing: .2em; font-size: .68rem; color: var(--accent-2); margin: 0 0 12px; }
+  h1 { font-size: clamp(2.05rem, 6.6vw, 3.3rem); line-height: 1.03; letter-spacing: -.025em; margin: 0 0 14px; font-weight: 600; text-wrap: balance; }
+  .subtitle { font-size: 1.07rem; color: var(--muted); max-width: 46em; margin: 0 0 16px; }
+  .cover-rail { display: flex; align-items: center; gap: 6px; height: 14px; margin: 0 0 14px; transform-origin: left center; }
+  .cover-rail span { display: block; height: 2px; flex: 1 1 0; background: var(--rule-strong); border-radius: 2px; }
+  .cover-rail span:nth-child(3n + 1) { background: var(--accent-2); height: 4px; border-radius: 4px; }
+  .cover-rail span:nth-child(4n) { background: var(--accent-4); }
+  .stamp { display: inline-block; border: 1.5px solid var(--ink); padding: 7px 12px; font-family: var(--sans); font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-1deg); margin: 4px 0 18px; background: var(--paper-2); }
+  .meta-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-family: var(--sans); font-size: .74rem; margin-top: 6px; }
+  .meta-grid > div { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+  .meta-grid > div:nth-last-child(-n + 3) { border-bottom: 0; }
+  .meta-label { display: block; color: var(--muted); font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 2px; }
+  .stat-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; font-family: var(--sans); }
+  .stat { border: 1px solid var(--rule-strong); background: var(--paper-2); padding: 6px 10px; border-radius: 4px; display: flex; flex-direction: column; flex: 1 1 96px; min-width: 0; }
+  .stat strong { font-size: 1.02rem; color: var(--accent-2); font-variant-numeric: tabular-nums lining-nums; line-height: 1.15; }
+  .stat span { font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .hint { font-family: var(--sans); font-size: .76rem; color: var(--muted); margin: 10px 0 0; }
+
+  /* Contents */
+  .contents { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 16px 0 20px; margin: 26px 0 8px; }
+  .contents h2 { font-size: 1.3rem; margin: 0 0 10px; }
+  .toc-list { list-style: none; margin: 0; padding: 0; font-family: var(--sans); font-size: .82rem; }
+  .toc-list li { border-bottom: 1px dotted var(--rule-strong); }
+  .toc-list a { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; text-decoration: none; color: var(--ink); }
+  .toc-list a span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .toc-list a:hover span:first-child { color: var(--accent); } }
+
+  /* Chapters and prose */
+  .chapter { padding-top: 44px; }
+  .chapter-head { border-top: 2px solid var(--ink); padding-top: 12px; margin-bottom: 16px; }
+  .chapter-num { font-family: var(--sans); font-size: .64rem; letter-spacing: .17em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 4px; }
+  h2 { font-size: clamp(1.45rem, 4vw, 1.9rem); line-height: 1.12; letter-spacing: -.015em; margin: 0; font-weight: 600; }
+  h3 { font-size: 1.1rem; line-height: 1.25; margin: 24px 0 8px; font-weight: 600; }
+  h4 { font-family: var(--sans); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 5px; color: var(--muted); }
+  p { margin: 0 0 .85em; }
+  .lede { font-size: 1.03rem; }
+  ul, ol { margin: 0 0 .85em; padding-left: 1.3em; }
+  li { margin-bottom: .3em; }
+  code { font-family: var(--mono); font-size: .82em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 4px; border-radius: 2px; overflow-wrap: anywhere; }
+  pre { font-family: var(--mono); font-size: .7rem; line-height: 1.55; background: var(--paper-2); border: 1px solid var(--rule); border-left: 3px solid var(--rule-strong); border-radius: 3px; padding: 10px 12px; overflow-x: auto; margin: 8px 0 12px; white-space: pre-wrap; }
+  pre code { background: transparent; padding: 0; }
+  .mini { font-family: var(--sans); font-size: .73rem; color: var(--muted); line-height: 1.5; }
+  .mono { font-family: var(--mono); font-size: .74rem; }
+  .eyebrow { font-family: var(--sans); font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 3px; font-weight: 600; }
+  .callout { border-left: 3px solid var(--accent-2); background: var(--accent-soft); padding: 10px 13px; margin: 14px 0; font-size: .9rem; border-radius: 0 3px 3px 0; }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+  .callout.good { border-left-color: var(--good); background: var(--good-soft); }
+  .callout p:last-child { margin-bottom: 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+  .card { border: 1px solid var(--rule); background: var(--paper-2); padding: 11px 13px; border-radius: 4px; min-width: 0; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .chip { display: inline-block; font-family: var(--mono); font-size: .56rem; line-height: 1.45; padding: 1px 4px; border: 1px solid var(--rule); border-radius: 3px; color: var(--muted); background: var(--paper-2); white-space: nowrap; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper-2); }
+  .data-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .74rem; line-height: 1.4; }
+  .data-table caption { caption-side: top; text-align: left; padding: 8px 10px; font-family: var(--sans); font-size: .68rem; color: var(--muted); border-bottom: 1px solid var(--rule); }
+  .data-table th, .data-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; white-space: nowrap; }
+  .data-table thead th { font-size: .59rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--paper); position: sticky; top: 0; }
+  .data-table td.num, .data-table th.num { text-align: right; font-variant-numeric: tabular-nums lining-nums; font-family: var(--mono); font-size: .68rem; }
+  .data-table tbody tr:last-child td { border-bottom: 0; }
+  .data-table tbody tr.is-collision td { background: var(--warn-soft); }
+  .data-table tbody tr.is-target td { background: var(--good-soft); }
+  .data-table tbody tr.is-total td { background: var(--paper); font-weight: 600; }
+  .data-table tbody tr.is-bench td:first-child { color: var(--muted); }
+  .data-table tbody tr.is-red td { background: var(--bad-soft); }
+  .table-note { padding: 7px 10px; margin: 0; border-top: 1px solid var(--rule); }
+  .prose-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .76rem; line-height: 1.42; }
+  .prose-table th, .prose-table td { padding: 6px 9px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  .prose-table thead th { font-size: .59rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+  .prose-table tbody tr:last-child td { border-bottom: 0; }
+  .prose-table td.num { text-align: right; font-family: var(--mono); font-size: .7rem; font-variant-numeric: tabular-nums; }
+  .footer { margin-top: 34px; padding-top: 14px; border-top: 2px solid var(--ink); font-family: var(--sans); font-size: .72rem; color: var(--muted); }
+
+  /* Scenes */
+  .scene { margin: 18px 0 24px; padding: 12px 12px 10px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px; }
+  .scene-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .scene-head .chapter-num { margin: 0; }
+  .scene-controls { display: none; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .js .scene-controls { display: flex; }
+  .scene-dur { font-family: var(--sans); font-size: .66rem; color: var(--muted); white-space: nowrap; }
+  .scene-controls button {
+    min-height: 32px; padding: 5px 10px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--paper-2); color: var(--ink);
+    font-family: var(--sans); font-size: .69rem; letter-spacing: .02em; cursor: pointer;
+    transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-hover), border-color 150ms ease;
+  }
+  .scene-controls button:active { transform: scale(.97); }
+  .scene-controls .scene-play { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .scene-controls button:hover { background: var(--accent-soft); }
+    .scene-controls .scene-play:hover { background: color-mix(in srgb, var(--ink) 86%, var(--paper)); }
+  }
+  .scene-stage { min-width: 0; }
+  .scene-status { font-family: var(--sans); font-size: .71rem; color: var(--muted); margin: 9px 0 0; min-height: 1.4em; line-height: 1.45; border-top: 1px dotted var(--rule); padding-top: 7px; }
+  .scene figcaption { font-family: var(--sans); font-size: .72rem; color: var(--muted); line-height: 1.5; margin-top: 6px; }
+  .scene figcaption strong { color: var(--ink); font-weight: 600; }
+  .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .svg-wide { display: block; width: 100%; height: auto; min-width: 600px; }
+
+  /* S1: pipeline rail */
+  .rail-scroll { overflow-x: auto; padding: 2px 0 6px; }
+  .rail { position: relative; min-width: 800px; display: flex; gap: 9px; padding: 14px 2px 4px; align-items: stretch; }
+  .rail-track { position: absolute; left: 18px; right: 18px; top: 19px; height: 1px; background: var(--rule-strong); z-index: 0; }
+  .rail-node {
+    position: relative; z-index: 1; flex: 1 1 0; min-width: 0; background: var(--paper-2); border: 1px solid var(--rule-strong); border-radius: 4px;
+    padding: 7px 7px 6px; display: flex; flex-direction: column; gap: 2px;
+    transition: border-color 180ms ease, background-color 180ms ease;
+  }
+  .rail-node .rn { font-family: var(--sans); font-size: .53rem; letter-spacing: .07em; color: var(--muted); text-transform: uppercase; white-space: nowrap; }
+  .rail-node strong { font-family: var(--sans); font-size: .68rem; line-height: 1.18; font-weight: 600; letter-spacing: -.005em; }
+  .rail-node .rl { font-family: var(--mono); font-size: .56rem; color: var(--muted); line-height: 1.36; }
+  .rail-node .chip { font-size: .52rem; padding: 1px 3px; }
+  .rail-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: auto; padding-top: 5px; }
+  .rail-node.is-active { border-color: var(--layer); background: color-mix(in srgb, var(--layer) 12%, var(--paper-2)); }
+  .rail-node.is-done { border-color: var(--layer); }
+  .rail-node.is-active .rn { color: var(--ink); }
+  .pkt { position: absolute; left: 0; top: 0; z-index: 2; width: 12px; height: 8px; border-radius: 2px; background: var(--accent-2); border: 1.5px solid var(--paper-2); opacity: 0; pointer-events: none; will-change: transform; }
+
+  /* S2: fan-out */
+  .fan { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .fan-doc { border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--paper); padding: 10px 11px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .fan-doc strong { font-family: var(--sans); font-size: .95rem; line-height: 1.2; }
+  .fan-doc .mono { font-size: .62rem; color: var(--muted); overflow-wrap: anywhere; }
+  .fan-cost { margin-top: 4px; font-family: var(--sans); font-size: .61rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-2); }
+  .fan-tabs { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-top: 12px; min-width: 0; }
+  .fan-rule { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--rule-strong); transform-origin: left center; }
+  .fan-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .fan-head { font-family: var(--sans); font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); border-top: 2px solid var(--accent-2); padding-top: 5px; }
+  .fan-cell { border: 1px solid var(--rule); border-radius: 3px; background: var(--paper); padding: 6px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .fan-cell span { font-family: var(--sans); font-size: .55rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .fan-cell em { font-style: normal; font-family: var(--sans); font-size: .69rem; font-weight: 600; line-height: 1.25; }
+  .fan-band { grid-column: 1 / -1; border: 1px solid var(--rule-strong); border-left: 3px solid var(--accent-2); border-radius: 4px; background: var(--paper); padding: 9px 11px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; transform-origin: left center; }
+  .fan-band strong { font-family: var(--sans); font-size: .84rem; }
+  .fan-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .fan-stamp { grid-column: 1 / -1; justify-self: start; margin: 0; }
+  @media (max-width: 720px) {
+    .fan { grid-template-columns: 1fr; }
+    .fan-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* S3: budget SVG */
+  .s3-svg { display: block; width: 100%; height: auto; font-family: var(--sans); }
+  .s3-svg .svg-mono { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+  .s3-svg .svg-lab { font-family: var(--sans); font-size: 11.5px; font-weight: 600; fill: var(--ink); }
+  .s3-svg .s3-count { font-family: var(--sans); font-size: 28px; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+  .s3-svg .s3-delta-text { font-family: var(--sans); font-size: 11.5px; font-weight: 600; fill: var(--ink); }
+  .s3-bar { transform-box: fill-box; transform-origin: left center; }
+
+  /* S4: crash recovery SVG */
+  .s4-svg { display: block; width: 100%; height: auto; }
+  .s4-svg .svg-eyebrow { font-family: var(--sans); font-size: 8.4px; letter-spacing: .08em; font-weight: 600; fill: var(--muted); }
+  .s4-svg .svg-pill { font-family: var(--sans); font-size: 12px; font-weight: 600; fill: var(--ink); }
+  .s4-svg .svg-mono { font-family: var(--mono); font-size: 9.4px; fill: var(--muted); }
+  .s4-svg .s4-card rect { transition: stroke 180ms ease, fill 180ms ease, stroke-width 180ms ease; }
+  .s4-svg .s4-card.is-bad rect { stroke: var(--bad); fill: var(--bad-soft); }
+  .s4-svg .s4-card.is-good rect { stroke: var(--good); fill: var(--good-soft); }
+  .s4-svg .s4-card.is-bad .svg-pill { fill: var(--bad); }
+  .s4-svg .s4-card.is-good .svg-pill { fill: var(--good); }
+  .s4-svg .s4-card.is-raw-on rect { stroke: var(--accent); stroke-width: 2; }
+  .s4-svg .s4-token { will-change: transform; }
+  .s4-lower { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 10px; }
+  .s4-counts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-family: var(--sans); }
+  .s4-count { border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); padding: 5px 10px; min-width: 74px; }
+  .s4-count .eyebrow { margin: 0; }
+  .s4-count strong { font-family: var(--sans); font-size: 1.05rem; font-variant-numeric: tabular-nums lining-nums; line-height: 1.15; display: block; }
+  .s4-count.is-on { border-color: var(--good); background: var(--good-soft); }
+  .s4-count.is-on strong { color: var(--good); }
+  .s4-final { font-family: var(--sans); font-size: .73rem; color: var(--ink); margin: 8px 0 0; min-height: 1.3em; }
+
+  /* S5: key partitioning */
+  .keys { display: flex; flex-direction: column; gap: 12px; }
+  .key-joined { font-family: var(--mono); font-size: .64rem; line-height: 1.55; background: var(--paper); border: 1px dashed var(--rule-strong); border-radius: 4px; padding: 7px 9px; margin: 0; overflow-wrap: anywhere; color: var(--muted); }
+  .key-joined b { color: var(--ink); font-weight: 600; }
+  .key-chips { position: relative; display: flex; flex-wrap: wrap; gap: 5px; min-height: 32px; }
+  .kchip { display: inline-flex; align-items: baseline; gap: 4px; font-family: var(--mono); font-size: .62rem; line-height: 1.5; padding: 3px 6px; border: 1px solid var(--rule); border-left: 3px solid var(--kc, var(--accent-2)); border-radius: 3px; background: var(--paper); white-space: nowrap; }
+  .kchip em { font-style: normal; font-family: var(--sans); font-size: .54rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .key-table-wrap { margin: 0; }
+  .key-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .7rem; }
+  .key-table th, .key-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  .key-table thead th { font-size: .57rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+  .key-table tbody tr:last-child td { border-bottom: 0; }
+  .key-table .kcell { font-family: var(--mono); font-size: .62rem; overflow-wrap: anywhere; min-width: 200px; }
+  .pk-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pk-cards .card code { font-size: .68rem; }
+  .xstates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .xstate { border: 1px solid var(--rule); border-top: 3px solid var(--xc, var(--accent-2)); border-radius: 4px; background: var(--paper); padding: 9px 10px; min-width: 0; }
+  .xstate .eyebrow { margin-bottom: 2px; }
+  .xstate strong { display: block; font-family: var(--sans); font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; line-height: 1.15; margin: 3px 0 1px; }
+  .xstate .xmeta { font-family: var(--mono); font-size: .6rem; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; display: block; }
+  .rule-badge { align-self: flex-start; margin: 0; }
+  @media (max-width: 720px) {
+    .pk-cards, .xstates { grid-template-columns: 1fr; }
+  }
+
+  /* S6: scatter */
+  .s6-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .s6-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+  .fchip { font-family: var(--sans); font-size: .64rem; padding: 4px 9px; min-height: 30px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--paper-2); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease; }
+  .fchip span { font-family: var(--mono); font-size: .58rem; color: var(--muted); }
+  .fchip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .fchip[aria-pressed="true"] span { color: var(--paper); opacity: .82; }
+  .fchip:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) { .fchip:hover { background: var(--accent-soft); } .fchip[aria-pressed="true"]:hover { background: var(--ink); } }
+  .s6-readout { font-family: var(--sans); font-size: .69rem; color: var(--muted); margin: 0; line-height: 1.45; }
+  .s6-svg-wrap { overflow-x: auto; }
+  .s6-svg { display: block; width: 100%; height: auto; min-width: 560px; }
+  .s6-svg .pitch-line { fill: none; stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .s6-svg .pitch-fill { fill: color-mix(in srgb, var(--accent-3) 6%, var(--paper-2)); stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .s6-svg .pitch-cap { font-family: var(--sans); font-size: 9px; letter-spacing: .08em; fill: var(--muted); text-transform: uppercase; }
+  .s6-svg .s6-svg-lab { font-family: var(--sans); font-size: 10px; font-weight: 600; fill: var(--ink); }
+  .s6-svg .s6-olabel { font-family: var(--mono); font-size: 9.5px; fill: var(--muted); }
+  .s6-dot { transform-box: fill-box; transform-origin: center; }
+  .s6-ping { opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .s6-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 6px; font-family: var(--sans); font-size: .65rem; color: var(--muted); align-items: center; }
+  .lk { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .lk i { display: inline-block; flex: none; }
+  .lk .g-ring { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--paper-2); outline: 1px solid var(--accent); }
+  .lk .g-diam { width: 7px; height: 7px; border: 1.6px solid var(--accent-3); transform: rotate(45deg); }
+  .lk .g-tri { width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 8px solid var(--accent-4); }
+  .lk .g-card { width: 7px; height: 7px; background: var(--warn); transform: rotate(45deg); }
+  .lk .g-sub { width: 2px; height: 11px; background: var(--accent-2); }
+  .s6-timeline { margin: 10px 6px 2px; position: relative; padding-top: 2px; }
+  .s6-track { position: relative; height: 58px; }
+  .s6-axis-line { position: absolute; left: 0; right: 0; top: 23px; height: 1px; background: var(--rule-strong); }
+  .s6-tick { position: absolute; top: 20px; width: 1px; height: 6px; background: var(--rule); transform: translateX(-.5px); }
+  .s6-tick.is-major { top: 17px; height: 12px; background: var(--rule-strong); }
+  .s6-mark { position: absolute; width: 12px; height: 12px; margin-left: -6px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .s6-mark .glyph { display: block; position: relative; flex: none; }
+  .s6-mark .g-goal { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--paper-2); }
+  .s6-mark .g-goal::after { content: ""; position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; border-radius: 50%; background: var(--paper-2); }
+  .s6-mark .g-card { width: 7px; height: 7px; background: var(--warn); transform: rotate(45deg); }
+  .s6-mark .g-sub { width: 2px; height: 11px; background: var(--accent-2); }
+  .s6-mark .g-other { width: 7px; height: 7px; border: 1.5px solid var(--accent-3); transform: rotate(45deg); }
+  .s6-mark .g-other.g-tri { width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 8px solid var(--accent-4); border-top: 0; transform: none; }
+  .s6-cursor { position: absolute; left: 0; top: 3px; width: 1.5px; height: 33px; background: var(--ink); pointer-events: none; transform: translateX(0); z-index: 2; }
+  .s6-cursor::before { content: ""; position: absolute; left: -3.5px; top: -2px; width: 8px; height: 8px; border-radius: 2px; background: var(--ink); }
+  .s6-tick-label { position: absolute; top: 41px; transform: translateX(-50%); font-family: var(--mono); font-size: .6rem; color: var(--muted); white-space: nowrap; }
+  .s6-tick-label.at-start { transform: none; }
+  .s6-tick-label.at-end { transform: translateX(-100%); }
+  #s6-minute { position: absolute; left: 0; top: 0; width: 100%; height: 56px; margin: 0; padding: 0; -webkit-appearance: none; appearance: none; background: transparent; z-index: 3; cursor: pointer; opacity: .0001; }
+  #s6-minute::-webkit-slider-runnable-track { height: 56px; background: transparent; }
+  #s6-minute::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 56px; background: transparent; border: 0; }
+  #s6-minute::-moz-range-track { height: 56px; background: transparent; }
+  #s6-minute::-moz-range-thumb { width: 16px; height: 56px; background: transparent; border: 0; }
+  #s6-minute:focus { outline: none; }
+  .s6-track:focus-within { outline: 2px solid var(--accent-2); outline-offset: 4px; border-radius: 2px; }
+  .s6-notes { margin-top: 10px; }
+  .s6-notes .callout { margin: 0; font-size: .82rem; }
+  .s6-key { font-family: var(--mono); font-size: .68rem; line-height: 1.6; display: block; margin: 4px 0 0; overflow-wrap: anywhere; }
+  @media (max-width: 700px) { .s6-notes { grid-template-columns: 1fr; } }
+
+  /* S7: trace explorer */
+  .explorer { border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); padding: 10px; }
+  .explorer-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .explorer-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule-strong); padding-bottom: 0; min-width: 0; }
+  .explorer-tabs button { font-family: var(--sans); font-size: .68rem; padding: 5px 8px; min-height: 30px; border: 1px solid transparent; border-bottom: 2px solid transparent; border-radius: 3px 3px 0 0; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background-color 150ms var(--ease-hover), color 150ms ease, border-color 150ms ease; }
+  .explorer-tabs button .ex-n { font-family: var(--mono); font-size: .58rem; color: var(--muted); margin-left: 2px; }
+  .explorer-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent-2); background: var(--paper-2); }
+  .explorer-tabs button:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) { .explorer-tabs button:hover { background: var(--accent-soft); color: var(--ink); } }
+  .explorer-controls { display: none; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .js .explorer-controls { display: flex; }
+  .efield { display: flex; flex-direction: column; gap: 2px; font-family: var(--sans); font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .efield input, .efield select { font-family: var(--sans); font-size: .72rem; letter-spacing: 0; text-transform: none; color: var(--ink); background: var(--paper-2); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 5px 7px; min-height: 32px; }
+  .efield input { width: 180px; max-width: 100%; }
+  .efield select { max-width: 180px; }
+  .ex-caption { margin: 0 0 6px; }
+  .ex-count { margin: 7px 0 0; font-family: var(--sans); font-size: .7rem; color: var(--ink); }
+  .ex-note { margin: 3px 0 0; }
+  .ex-empty { padding: 14px 10px; color: var(--muted); font-style: italic; text-align: center; }
+  #ex-panel { border: 1px solid var(--rule); border-radius: 4px; background: var(--paper-2); }
+  #ex-table { min-width: 840px; }
+  #ex-table[data-ds="team_xg"], #ex-table[data-ds="plan"], #ex-table[data-ds="player_xg"] { min-width: 700px; }
+  #ex-table[data-ds="checkpoints"] { min-width: 900px; }
+  #ex-table[data-ds="events"] { min-width: 960px; }
+
+  /* Layer inspector */
+  .inspector { border: 1px solid var(--rule); border-radius: 4px; background: var(--paper-2); padding: 10px; }
+  .layer-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 10px; }
+  .layer-tab { font-family: var(--sans); font-size: .68rem; padding: 6px 9px; min-height: 32px; border: 1px solid transparent; border-bottom: 2px solid transparent; border-radius: 3px 3px 0 0; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; transition: background-color 150ms var(--ease-hover), color 150ms ease, border-color 150ms ease; }
+  .layer-tab::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--layer, var(--accent-2)); flex: none; }
+  .layer-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--layer, var(--accent-2)); background: var(--paper); }
+  .layer-tab:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) { .layer-tab:hover { background: var(--accent-soft); color: var(--ink); } }
+  .layer-panel { padding: 2px 2px 4px; }
+  .layer-panel .layer-headline { font-size: 1.03rem; margin: 0 0 10px; }
+  .layer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .layer-grid .card { background: var(--paper); }
+  .layer-fact { font-family: var(--mono); font-size: .72rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .schematic { margin-top: 10px; border: 1px dashed var(--rule-strong); border-radius: 4px; background: var(--paper); padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--sans); font-size: .65rem; color: var(--muted); }
+  .schematic .sch-box { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--rule-strong); border-radius: 3px; padding: 3px 6px; background: var(--paper-2); color: var(--ink); white-space: nowrap; }
+  .schematic .sch-arrow { color: var(--muted); font-family: var(--mono); }
+  .schematic .sch-box.is-layer { border-color: var(--layer); }
+  .schematic .seg { display: inline-block; height: 9px; border-radius: 2px; background: var(--sc, var(--accent-2)); min-width: 18px; }
+  @media (max-width: 720px) { .layer-grid { grid-template-columns: 1fr; } }
+
+  /* No-JS and print fallbacks */
+  html.no-js .scene-controls, html.no-js .explorer-controls, html.no-js .layer-tabs { display: none !important; }
+  html.no-js .layer-panel[hidden] { display: block; }
+  html.no-js .layer-panel { border-top: 1px dotted var(--rule); padding-top: 10px; margin-top: 10px; }
+  html.no-js .s6-filters { opacity: .75; }
+  @media (max-width: 700px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .meta-grid > div:nth-last-child(-n + 3) { border-bottom: 1px solid var(--rule); }
+    .meta-grid > div:nth-last-child(-n + 2) { border-bottom: 0; }
+    .book { margin: 8px auto 40px; padding: 20px 14px 44px; }
+    .chapter { padding-top: 36px; }
+    .topbar { padding: 8px 10px; gap: 8px; }
+    .controls button { padding: 4px 7px; font-size: .66rem; }
+    .layer-tabs, .explorer-tabs { gap: 2px; }
+    .layer-tab, .explorer-tabs button { padding: 5px 7px; font-size: .64rem; }
+  }
+  @media (max-width: 420px) {
+    .meta-grid { grid-template-columns: 1fr; }
+    .meta-grid > div { border-bottom: 1px solid var(--rule) !important; }
+    .meta-grid > div:last-child { border-bottom: 0 !important; }
+    .topbar-title { font-size: .64rem; letter-spacing: .08em; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+  html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  @media print {
+    html[data-theme="night"] {
+      --desk: #fff; --paper: #fff; --paper-2: #fff; --ink: #000; --muted: #444; --rule: #bbb; --rule-strong: #666;
+      --accent: #7a4f2a; --accent-2: #3f6b63; --accent-3: #5d6f4a; --accent-4: #53687e; --warn: #87591d; --good: #496244; --bad: #8a382b;
+      --accent-soft: #f3eee3; --good-soft: #e4ecdf; --bad-soft: #f3dfd9; --warn-soft: #f3e8d2;
+    }
+    body { background: #fff; font-size: 10.5pt; }
+    .topbar, .progress-track, .no-print, .scene-controls, .scene-dur, .explorer-controls, .layer-tabs, .s6-filters { display: none !important; }
+    .book { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: #fff; }
+    .cover { page-break-after: always; }
+    .contents { page-break-after: always; }
+    .chapter { page-break-before: always; padding-top: 0; }
+    a { color: #000; text-decoration: none; }
+    .scene [data-anim], .scene .scene-anim, .scene .s6-dot, .scene .s6-mark, .scene .s3-bar, .scene .cover-rail { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
+    .scene .pkt, .scene .s4-token, .scene .s6-ping, .scene .s6-cursor, #s6-minute { display: none !important; }
+    .scene-stage, .scroll-x, .rail-scroll, .s6-svg-wrap, .table-wrap { overflow: visible !important; }
+    .rail { min-width: 0 !important; }
+    .s6-svg, .svg-wide { min-width: 0 !important; }
+    figure, .scene, .card, .callout, .table-wrap, .inspector, .layer-panel { break-inside: avoid; }
+    .layer-panel[hidden] { display: block !important; }
+    .layer-panel { border-top: 1px dotted #bbb; padding-top: 8px; margin-top: 8px; }
+    .data-table thead th { position: static; }
+    .explorer-tabs button[aria-selected="true"] { border-bottom-color: #000; }
+    .s6-readout, .ex-count, .ex-note { color: #000; }
+    .scene-status { color: #000; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to report</a>
+<div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+<header class="topbar no-print">
+  <span class="topbar-title">Mock-Run Report · Offline Phase 1 Replay</span>
+  <div class="controls" role="group" aria-label="Reading controls">
+    <button type="button" id="font-dec" aria-label="Decrease text size" title="Decrease text size">A−</button>
+    <button type="button" id="font-inc" aria-label="Increase text size" title="Increase text size">A+</button>
+    <button type="button" id="theme-toggle" aria-label="Toggle night reading mode" aria-pressed="false" title="Toggle night or paper theme">Night</button>
+    <button type="button" id="motion-toggle" aria-label="Toggle animations" aria-pressed="false" title="Toggle Motion on or off">Motion: On</button>
+  </div>
+</header>
+
+<main class="book" id="main">
+  <section class="cover" id="top">
+    <p class="kicker" data-cover>MOCK RUN REPORT · LOCAL-ONLY · NO NETWORK</p>
+    <h1 data-cover>The Offline Mock Run, Replayed</h1>
+    <p class="subtitle" data-cover>What the revised Phase 1 flow does with four captured fixture pages and zero network: one match HTML document fans out into player statistics and a chalkboard, an xG-only season sweep cuts 2,040 calls to 180, and a failed parse resumes from Bronze gzip with no extra fetch.</p>
+    <div class="cover-rail" data-cover aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="stamp" data-cover>Mock run · local · offline · 0 live requests</div>
+    <div class="meta-grid">
+      <div data-cover><span class="meta-label">Prepared for</span>Project owner / engineering review</div>
+      <div data-cover><span class="meta-label">Date</span>22 December 2026</div>
+      <div data-cover><span class="meta-label">Trace</span>trace.json · 262 KB · generated 2026-12-22T16:58:25Z</div>
+      <div data-cover><span class="meta-label">Scope</span>4 leagues · 4 finished matches · 4 captured stage pages · 60 xG checkpoints</div>
+      <div data-cover><span class="meta-label">Posture</span>Mock only: synthetic xG payloads · fixed December offsets · no live network</div>
+      <div data-cover><span class="meta-label">Runtime</span>9.747 s end-to-end · 68 Bronze gzip artifacts (882,698 B)</div>
+    </div>
+    <div class="stat-strip" aria-label="Key mock-run numbers">
+      <div class="stat"><strong>4</strong><span>fixtures · 4 jobs</span></div>
+      <div class="stat"><strong>68</strong><span>Bronze gzip files</span></div>
+      <div class="stat"><strong>6,007</strong><span>match events</span></div>
+      <div class="stat"><strong>175</strong><span>player match rows</span></div>
+      <div class="stat"><strong>180</strong><span>xG calls vs 2,040</span></div>
+      <div class="stat"><strong>0</strong><span>live network calls</span></div>
+    </div>
+    <p class="hint">Self-contained, offline and print-ready · every sample row below comes from the clean mock-run trace · no external fonts, images, scripts or libraries.</p>
+  </section>
+
+  <section class="contents" id="contents">
+    <h2>Contents</h2>
+    <ol class="toc-list">
+      <li><a href="#brief"><span>1 · Executive brief &amp; key numbers</span><span class="toc-num">01</span></a></li>
+      <li><a href="#pipeline"><span>2 · Pipeline rail: one document, layer by layer</span><span class="toc-num">02</span></a></li>
+      <li><a href="#fanout"><span>3 · One match document fans out</span><span class="toc-num">03</span></a></li>
+      <li><a href="#budget"><span>4 · Request budget: 2,040 → 180</span><span class="toc-num">04</span></a></li>
+      <li><a href="#resume"><span>5 · Crash-safe resume from Bronze</span><span class="toc-num">05</span></a></li>
+      <li><a href="#keys"><span>6 · Checkpoint &amp; season-stat keys</span><span class="toc-num">06</span></a></li>
+      <li><a href="#scatter"><span>7 · Chalkboard scatter &amp; event timeline</span><span class="toc-num">07</span></a></li>
+      <li><a href="#explorer"><span>8 · Trace explorer: sampled rows</span><span class="toc-num">08</span></a></li>
+      <li><a href="#layers"><span>9 · Layer inspector</span><span class="toc-num">09</span></a></li>
+      <li><a href="#evidence"><span>10 · Evidence, limits &amp; how to run</span><span class="toc-num">10</span></a></li>
+    </ol>
+  </section>
+
+  <!-- 01 BRIEF -->
+  <section class="chapter" id="brief">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 01 · Executive brief</p>
+      <h2>What the mock proved, and what it mocked</h2>
+    </div>
+    <p class="lede">This report records a local-only, deterministic replay of the revised Phase 1 flow executed by <code>scripts/mock_phase1.py</code>. It takes four captured match pages and four captured standings pages, schedules four finished fixtures, derives match-centre tables from the embedded <code>matchCentreData</code>, sweeps xG-only season statistics for the four captured stages, and injects one parse failure to prove a resume. It is not a live scrape: <strong>0 network requests</strong> leave the machine.</p>
+    <div class="callout">
+      <p><strong>What changed after review (and what this mock locks in):</strong> match statistics and the chalkboard come from <strong>one match HTML document</strong> per fixture (0 feed calls), not from tab-by-tab feed fetches; the season sweep is <strong>xG-only</strong> (15 calls per stage: 9 team xG + 6 player xG) instead of the 170-call full sweep, a 91.18% cut; xG responses are validated before any write; checkpoint rows are keyed by an 8-part composite and season rows by <code>filter_key</code> + <code>snapshot_date</code> so named states never overwrite each other; an injected parser failure re-reads the sealed raw gzip with zero extra fetch.</p>
+    </div>
+    <div class="table-wrap" style="margin:14px 0">
+      <table class="prose-table">
+        <caption class="mini" style="text-align:left;padding:8px 10px 6px;border-bottom:1px solid var(--rule)">Mock-run key numbers from <code>trace.json</code> (all rows are trace values; no live observations).</caption>
+        <thead><tr><th scope="col">Layer</th><th scope="col">Metric</th><th scope="col" class="num">Value</th></tr></thead>
+        <tbody>
+          <tr><td>Fixtures</td><td>match catalog rows · <code>scrape_jobs</code> parsed · job events</td><td class="num">4 · 4 · 16</td></tr>
+          <tr><td>Match centre</td><td><code>player_match_stats</code> rows · appeared / unused bench</td><td class="num">175 · 126 / 49</td></tr>
+          <tr><td>Match centre</td><td><code>match_events</code> rows · incident duplicates dropped · null <code>source_event_id</code></td><td class="num">6,007 · 154 · 0</td></tr>
+          <tr><td>Standings</td><td>snapshots · rows (Overall only): EPL 20, LaLiga 20, Bundesliga 18, Serie A 20</td><td class="num">4 · 78</td></tr>
+          <tr><td>xG sweep</td><td>planned feed calls for 4 stages · feed fetches · live network requests</td><td class="num">60 · 60 · 0</td></tr>
+          <tr><td>xG sweep</td><td>checkpoint counts: initial → after crash → final</td><td class="num">60 pending → 59 done + 1 fetched → 60 done</td></tr>
+          <tr><td>xG sweep</td><td>raw resume reads · extra fetch calls on resume</td><td class="num">1 · 0</td></tr>
+          <tr><td>Season stats</td><td><code>team_season_stats</code> rows · <code>player_season_stats</code> rows</td><td class="num">702 · 1,404</td></tr>
+          <tr><td>Budget</td><td>12-stage extrapolation: new <code>15 × 12</code> vs old <code>170 × 12</code>; saved; reduction; factor</td><td class="num">180 vs 2,040 · 1,860 · 91.18% · 11.33×</td></tr>
+          <tr><td>Bronze gzip</td><td>68 artifacts · 882,698 B: match 563,776 B · standings 258,584 B · xG feeds 60,338 B</td><td class="num">68 · 882,698 B</td></tr>
+          <tr><td>Runtime</td><td>entire mock run (trace <code>runtime_seconds</code>)</td><td class="num">9.747 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h4>Exercised end-to-end</h4>
+        <ul>
+          <li>Fixture catalog + UTC kickoff normalisation + <code>next_check_at = kickoff_utc + 125 min</code>.</li>
+          <li>SQLite job state machine: <code>pending → in_progress → fetched → parsed</code> (4 jobs, 16 append-only events).</li>
+          <li>Gzip Bronze raw archive with <code>raw_sha256</code> (over stored <code>.gz</code> bytes) and <code>uncompressed_sha256</code>.</li>
+          <li>Strict parse of <code>matchCentreData</code> into 175 player rows and 6,007 event rows; 154 incident duplicates dropped.</li>
+          <li>Standings parse from <code>standings-&lt;stage&gt;-grid</code> (Overall) into 78 rows dated 2026-12-22.</li>
+          <li>xG-only sweep: 60 mocked feed calls → <code>stats_checkpoints</code> pending → fetched → done; crash resume from raw.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Deliberately mocked or left open</h4>
+        <ul>
+          <li><strong>Synthetic xG payloads:</strong> deterministic mocked JSON following the <code>getteamstatistics</code> / <code>getplayerstatistics</code> key shapes; not live xG observations.</li>
+          <li><strong>Fixed December offsets:</strong> naive venue-local <code>startTime</code> gets EPL +0 h and LaLiga / Bundesliga / Serie A +1 h to reach UTC.</li>
+          <li><strong>No straight red or extra time</strong> in the four captures; synthetic formula checks cover those caps (105′ / 120′).</li>
+          <li><strong>Two EPL substitutes</strong> (Aaron Wan-Bissaka, Ross Barkley) enter at <code>expandedMinute 90</code>: 0 regulation minutes yet <code>appeared=true</code>.</li>
+          <li><code>throwInAccuracy</code> skipped as corrupt/misaligned; standings snapshot date fixed to the capture date, Overall only.</li>
+          <li><strong>Pending:</strong> live browser fetch with the real Edge/Patchright binary; this mock only replays captured pages offline.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 PIPELINE -->
+  <section class="chapter" id="pipeline">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 02 · Pipeline rail</p>
+      <h2>One document, layer by layer</h2>
+    </div>
+    <p>The rail below is the logical path for every finished fixture. Bytes live in Bronze; state lives in SQLite; queryable marts live in DuckDB. Press <strong>Play run</strong> to send one record token along the rail, or open the <a href="#layers">layer inspector</a> to read the exact facts at each layer.</p>
+
+    <figure class="scene" id="scene-pipeline" data-scene="pipeline" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 1 · Mock-run pipeline rail</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play run</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 4.8 s</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="rail-scroll" tabindex="0" role="group" aria-label="Pipeline rail. Scroll horizontally on narrow screens.">
+          <div class="rail" id="rail">
+            <div class="rail-track" aria-hidden="true"></div>
+            <div class="pkt" id="rail-pkt" aria-hidden="true"></div>
+            <div class="rail-node" data-node="0" data-anim="node" style="--layer:var(--accent-4)">
+              <span class="rn">00 · Source</span>
+              <strong>Match HTML</strong>
+              <span class="rl">4 docs · 5,700,594 B</span>
+              <span class="rail-chips"><span class="chip" data-reveal>1 GET / match</span></span>
+            </div>
+            <div class="rail-node" data-node="1" data-anim="node" style="--layer:var(--accent)">
+              <span class="rn">03 · Bronze</span>
+              <strong>gzip archive</strong>
+              <span class="rl">4 files · 563,776 B</span>
+              <span class="rail-chips"><span class="chip" data-reveal>EPL 138,090 B</span><span class="chip" data-reveal>sha256 sealed</span></span>
+            </div>
+            <div class="rail-node" data-node="2" data-anim="node" style="--layer:var(--accent-2)">
+              <span class="rn">04 · Parser</span>
+              <strong>matchCentreData</strong>
+              <span class="rl">players + events</span>
+              <span class="rail-chips"><span class="chip" data-reveal>40 players</span><span class="chip" data-reveal>1,514 events</span></span>
+            </div>
+            <div class="rail-node" data-node="3" data-anim="node" style="--layer:var(--accent-3)">
+              <span class="rn">02 · SQLite</span>
+              <strong>jobs + events</strong>
+              <span class="rl">4 jobs · 16 events</span>
+              <span class="rail-chips"><span class="chip" data-reveal>pending → parsed</span></span>
+            </div>
+            <div class="rail-node" data-node="4" data-anim="node" style="--layer:var(--accent-2)">
+              <span class="rn">05 · DuckDB</span>
+              <strong>player + events</strong>
+              <span class="rl">175 players · 6,007 events</span>
+              <span class="rail-chips"><span class="chip" data-reveal>player_match_stats</span><span class="chip" data-reveal>match_events</span></span>
+            </div>
+            <div class="rail-node" data-node="5" data-anim="node" style="--layer:var(--warn)">
+              <span class="rn">06 · Checkpoints</span>
+              <strong>standings</strong>
+              <span class="rl">4 snapshots · 78 rows</span>
+              <span class="rail-chips"><span class="chip" data-reveal>Overall</span><span class="chip" data-reveal>2026-12-22</span></span>
+            </div>
+            <div class="rail-node" data-node="6" data-anim="node" style="--layer:var(--warn)">
+              <span class="rn">06 · Checkpoints</span>
+              <strong>xG season sweep</strong>
+              <span class="rl">60 done · 2,106 rows</span>
+              <span class="rail-chips"><span class="chip" data-reveal>team 702</span><span class="chip" data-reveal>player 1,404</span></span>
+            </div>
+          </div>
+        </div>
+        <p class="mini" style="margin:6px 0 0"><strong>EPL sample shown on the right of Parser:</strong> match 1983703 (Chelsea 0–2 Aston Villa): 138,090 B gzip, 40 players, 1,514 events. Totals across all four fixtures: 563,776 B gzip, 175 players, 6,007 events.</p>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: 4 match documents → 68 Bronze gzip artifacts → player_match_stats + match_events → standings_snapshots + xG season stats.</p>
+      <figcaption><strong>Figure 1 — Pipeline rail.</strong> Source HTML becomes a sealed Bronze gzip, parses into strict rows, is recorded in SQLite jobs/events, lands in DuckDB marts, and is summarised by standings snapshots and the xG-only sweep. Logical flow only: state lives in SQLite, bytes live in Bronze, marts live in DuckDB.</figcaption>
+    </figure>
+
+    <h3>Layer-by-layer data shapes (trace values)</h3>
+    <div class="table-wrap">
+      <table class="prose-table">
+        <thead><tr><th scope="col">Layer</th><th scope="col">What exists in the mock run</th></tr></thead>
+        <tbody>
+          <tr><td><strong>00 Source</strong></td><td>4 finished fixture pages (5,700,594 B raw HTML) + 4 stage standings pages (2,533,734 B raw HTML), captured by the Phase 1.0 probe. Match 1983703’s embedded <code>matchCentreData</code> is 1,081,950 B (76.4% of its HTML); <code>match_html</code> is gzipped to Bronze, never edited.</td></tr>
+          <tr><td><strong>03 Bronze gzip</strong></td><td>68 <code>.gz</code> artifacts, 882,698 B total on disk: 4 match HTML (563,776 B), 4 standings HTML (258,584 B), 60 season xG feeds (60,338 B; 36 team files 20,411 B + 24 player files 39,927 B). <code>raw_sha256</code> is the SHA-256 of the stored <code>.gz</code> bytes; <code>uncompressed_sha256</code> hashes the raw bytes.</td></tr>
+          <tr><td><strong>04 Parser</strong></td><td>Validates the payload before any write. <code>matchCentreData</code> yields <code>player_match_stats</code> (175 rows) and <code>match_events</code> (6,007 rows from 6,161 raw rows; 154 incident duplicates dropped; 0 null <code>source_event_id</code>). xG payloads yield 702 team and 1,404 player season rows.</td></tr>
+          <tr><td><strong>02 SQLite</strong></td><td><code>scrape_jobs</code>: 4 rows, <code>parsed</code>; <code>scrape_job_events</code>: 16 rows (4 × pending, in_progress, fetched, parsed). <code>stats_checkpoints</code>: 60 rows, all <code>done</code> at the end, keyed by 8 columns (see Figure 5). WAL + <code>busy_timeout</code> + lock file.</td></tr>
+          <tr><td><strong>05 DuckDB marts</strong></td><td><code>player_match_stats</code> 175 rows: 35 native additive count columns + <code>possession_count</code> + 4 derived ratio columns + core/derived minutes, goals, assists, cards, rating, <code>raw_sha256</code>. <code>match_events</code> 6,007 rows keyed by <code>(whoscored_match_id, source_event_id, source_event_seq)</code>; <code>source_event_id</code> is BIGINT (max 3,011,970,427 exceeds INT32 max 2,147,483,647); one ID collision kept.</td></tr>
+          <tr><td><strong>06 Checkpoints</strong></td><td><code>standings_snapshots</code> 78 rows across 4 snapshots (20 / 20 / 18 / 20) for 2026-12-22, Overall only. <code>team_season_stats</code> 702 rows, <code>player_season_stats</code> 1,404 rows. <code>stats_checkpoints</code> final counts <code>{done: 60}</code>; one target resumed from raw after an injected failure.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 03 FAN-OUT -->
+  <section class="chapter" id="fanout">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 03 · One document → many tables</p>
+      <h2>One match page fans out, with zero feed calls</h2>
+    </div>
+    <p>A finished match page already embeds <code>matchCentreData</code>. The mock extracts it once from Bronze gzip, validates it, and writes every player statistic table and the chalkboard locally. No match-statistics feed endpoint is called for any of the 4 fixtures.</p>
+
+    <figure class="scene" id="scene-fanout" data-scene="fanout" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 2 · One match document fan-out (EPL 1983703)</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play fan-out</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 1.7 s</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="fan" id="fan">
+          <div class="fan-doc" data-anim="doc">
+            <p class="eyebrow">One match document</p>
+            <strong>1 match HTML</strong>
+            <span class="mono">whoscored_match_id=1983703</span>
+            <span class="mono">1,416,127 B → 138,090 B gzip</span>
+            <span class="mono">matchCentreData 1,081,950 B</span>
+            <span class="chip">Chelsea 0–2 Aston Villa</span>
+            <span class="fan-cost">HTTP requests: 1</span>
+          </div>
+          <div class="fan-tabs">
+            <div class="fan-rule" data-anim="rule" aria-hidden="true"></div>
+            <div class="fan-col">
+              <div class="fan-head" data-anim="head">Summary</div>
+              <div class="fan-cell" data-anim="cell"><span>Home</span><em>Chelsea</em></div>
+              <div class="fan-cell" data-anim="cell"><span>Away</span><em>Aston Villa</em></div>
+            </div>
+            <div class="fan-col">
+              <div class="fan-head" data-anim="head">Offensive</div>
+              <div class="fan-cell" data-anim="cell"><span>Home</span><em>Chelsea</em></div>
+              <div class="fan-cell" data-anim="cell"><span>Away</span><em>Aston Villa</em></div>
+            </div>
+            <div class="fan-col">
+              <div class="fan-head" data-anim="head">Defensive</div>
+              <div class="fan-cell" data-anim="cell"><span>Home</span><em>Chelsea</em></div>
+              <div class="fan-cell" data-anim="cell"><span>Away</span><em>Aston Villa</em></div>
+            </div>
+            <div class="fan-col">
+              <div class="fan-head" data-anim="head">Passing</div>
+              <div class="fan-cell" data-anim="cell"><span>Home</span><em>Chelsea</em></div>
+              <div class="fan-cell" data-anim="cell"><span>Away</span><em>Aston Villa</em></div>
+            </div>
+          </div>
+          <div class="fan-band" data-anim="band">
+            <div>
+              <strong>Chalkboard</strong>
+              <span class="mini" style="display:block">embedded event stream · 1,514 events · coordinates 0–100 · 0 feed calls</span>
+            </div>
+            <div class="fan-chips">
+              <span class="chip" data-anim="chip">16 filter categories</span>
+              <span class="chip" data-anim="chip">events + coordinates</span>
+              <span class="chip" data-anim="chip">0 feed calls</span>
+            </div>
+          </div>
+          <div class="stamp fan-stamp" data-anim="stamp">1 request → 8 tables + chalkboard</div>
+        </div>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: 1 match HTML → 4 Player Statistics tabs × 2 teams + Chalkboard · 0 feed calls.</p>
+      <figcaption><strong>Figure 2 — One document, many tables.</strong> EPL match 1983703 (Chelsea 0–2 Aston Villa): 1,416,127 B HTML gzipped to 138,090 B; <code>matchCentreData</code> is 1,081,950 B; parsing yields 40 player rows and 1,514 events (33 incident duplicates dropped) with 0 feed calls. The eight team table cells and the chalkboard are logical views of the same parsed document.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table class="prose-table">
+        <thead><tr><th scope="col">Match</th><th scope="col">League · stage</th><th scope="col">Score</th><th scope="col" class="num">HTML raw B</th><th scope="col" class="num">gzip B</th><th scope="col" class="num">players</th><th scope="col" class="num">events</th><th scope="col" class="num">incident dupes</th></tr></thead>
+        <tbody>
+          <tr><td>1983703</td><td>Premier League · 25544</td><td>Chelsea 0–2 Aston Villa</td><td class="num">1,416,127</td><td class="num">138,090</td><td class="num">40</td><td class="num">1,514</td><td class="num">33</td></tr>
+          <tr><td>1993984</td><td>LaLiga · 25662</td><td>Sevilla 4–0 Racing Santander</td><td class="num">1,492,389</td><td class="num">144,976</td><td class="num">44</td><td class="num">1,608</td><td class="num">41</td></tr>
+          <tr><td>1995561</td><td>Bundesliga · 25666</td><td>Elversberg 1–1 Hamburg</td><td class="num">1,357,477</td><td class="num">134,104</td><td class="num">40</td><td class="num">1,456</td><td class="num">37</td></tr>
+          <tr><td>1981014</td><td>Serie A · 25518</td><td>Sassuolo 4–1 Parma Calcio 1913</td><td class="num">1,434,601</td><td class="num">146,606</td><td class="num">51</td><td class="num">1,429</td><td class="num">43</td></tr>
+          <tr><td><strong>Total</strong></td><td>4 leagues</td><td>—</td><td class="num"><strong>5,700,594</strong></td><td class="num"><strong>563,776</strong></td><td class="num"><strong>175</strong></td><td class="num"><strong>6,007</strong></td><td class="num"><strong>154</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="mini" style="margin-top:6px">Each fixture is one document fetch. All eight team-table views (4 tabs × Home/Away) and the chalkboard are derived from the same <code>matchCentreData</code>; <code>match_events</code> keeps both rows of the one EPL <code>source_event_id</code> collision because the key includes <code>source_event_seq</code>.</p>
+  </section>
+
+  <!-- 04 BUDGET -->
+  <section class="chapter" id="budget">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 04 · Request budget ledger</p>
+      <h2>2,040 calls become 180 for 12 stages</h2>
+    </div>
+    <p>The old full-sweep plan was 170 calls per stage (86 team + 84 player) × 12 stages = <strong>2,040</strong>. The revised mock keeps only named xG states: <strong>15 calls per stage</strong> (9 team xG + 6 player xG) × 12 stages = <strong>180</strong>. Everything else on the stats pages is cut from the sweep; match tables and the chalkboard were already served by the one-document fan-out above.</p>
+
+    <figure class="scene" id="scene-budget" data-scene="budget" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 3 · Request budget, 12 stages</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play ledger</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 1.9 s</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="scroll-x">
+          <svg id="s3-svg" class="s3-svg svg-wide" viewBox="0 0 760 276" role="img" aria-label="Request budget for 12 stages falls from 2,040 calls at 170 per stage to 180 calls at 15 per stage: 1,860 fewer, 91.18 percent reduction, 11.33 times fewer.">
+            <g data-s3="labels-before">
+              <text x="20" y="42" class="svg-lab">Before · full sweep</text>
+              <text x="20" y="59" class="svg-mono">170 calls/stage × 12 stages (86 team + 84 player)</text>
+              <rect x="140" y="74" width="590" height="32" rx="2" fill="var(--paper)" stroke="var(--rule)" stroke-width="1"/>
+            </g>
+            <text id="s3-count-before" x="740" y="56" text-anchor="end" class="s3-count">2,040</text>
+            <rect id="s3-bar-before" class="s3-bar" x="140" y="74" width="590" height="32" rx="2" fill="var(--accent-4)"/>
+            <g data-s3="before-tick"><text x="140" y="123" class="svg-mono">2,040 requests · every table in the old sweep</text></g>
+            <g data-s3="labels-after">
+              <text x="20" y="158" class="svg-lab">After · xG-only season sweep</text>
+              <text x="20" y="175" class="svg-mono">15 calls/stage × 12 stages (9 team xG + 6 player xG)</text>
+              <rect x="140" y="186" width="590" height="32" rx="2" fill="var(--paper)" stroke="var(--rule-strong)" stroke-width="1" stroke-dasharray="3 3"/>
+            </g>
+            <text id="s3-count-after" x="740" y="170" text-anchor="end" class="s3-count">180</text>
+            <rect id="s3-bar-after" class="s3-bar" x="140" y="186" width="52.06" height="32" rx="2" fill="var(--accent-2)"/>
+            <g data-s3="ghost-label"><text x="461" y="207" text-anchor="middle" class="svg-mono">1,860 avoided · 91.18% cut</text></g>
+            <g data-s3="delta">
+              <rect x="140" y="236" width="386" height="28" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1"/>
+              <text x="153" y="254" class="s3-delta-text">−1,860 requests · 91.18% fewer · 11.33× lighter</text>
+            </g>
+          </svg>
+        </div>
+        <p class="mini" id="s3-footnote" style="margin:8px 0 0"><strong>Exact arithmetic:</strong> before <code>170 × 12 = (86 team + 84 player) × 12 = 2,040</code>. After <code>15 × 12 = (9 team xG + 6 player xG) × 12 = 180</code>. Removed per stage: <code>155 = 138 Detailed (69 team + 69 player; 23 pairs × 3 splits, per-90) + 5 default positional/situational + 12 other non-xG core/xG-state calls</code>; <code>155 × 12 = 1,860</code> saved. Reduction <code>1,860 ÷ 2,040 = 91.18%</code>; factor <code>2,040 ÷ 180 = 11.33×</code>.</p>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: 2,040 → 180 requests for 12 stages · 1,860 saved · 91.18% fewer · 11.33× lighter.</p>
+      <figcaption><strong>Figure 3 — Request budget.</strong> Unrounded counts for 12 stages: 2,040 old full-sweep calls against 180 xG-only calls, a saving of 1,860 calls (91.18% fewer, 11.33× fewer). The old bar includes 138 Detailed calls per stage; those are removed from the sweep.</figcaption>
+    </figure>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>The 15 calls kept per stage</h4>
+        <ul>
+          <li><strong>Team xG — 9 calls:</strong> 3 named states (<code>all_for</code>, <code>exclude_penalties_for</code>, <code>against</code>) × 3 splits (Overall, Home, Away).</li>
+          <li><strong>Player xG — 6 calls:</strong> 2 named states (<code>all</code>, <code>exclude_penalties</code>) × 3 splits (Overall, Home, Away).</li>
+          <li>Mock run: 4 stages × 15 = 60 mocks, 60 feed fetch calls, 36 team + 24 player, <strong>0 live network</strong>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>The 155 calls cut per stage</h4>
+        <ul>
+          <li><strong>138 Detailed calls:</strong> 69 team + 69 player from 23 <code>(category, subcategory)</code> pairs × 3 splits at per-90 accumulation.</li>
+          <li><strong>5 positional/situational</strong> default calls (types 6, 7, 3, 11, 18, Overall/For).</li>
+          <li><strong>12 other</strong> non-xG core / extra xG-state calls. Total cut: 155 × 12 = 1,860.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout warn">
+      <p><strong>What the cut means.</strong> The xG-only sweep is a scope decision, not a compression trick: Detailed per-90 tables, positional/situational splits, and non-xG core season tabs are not fetched in this flow. Match-level player statistics and the chalkboard are still produced in full from the single match document.</p>
+    </div>
+  </section>
+
+  <!-- 05 RESUME -->
+  <section class="chapter" id="resume">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 05 · Crash-safe resume</p>
+      <h2>Fetch once, fail parsing, resume from raw</h2>
+    </div>
+    <p>The mock targets one checkpoint — team, stage 25544 (EPL), Overall, <code>all_for</code>, filter <code>against=0&amp;incPens=1</code> — as the 60th unit of the sweep, with 59 already <code>done</code>. It seals the raw gzip in Bronze, marks the checkpoint <code>fetched</code>, then injects a parser failure. Because the raw bytes were already written and hashed, recovery re-reads that file: <strong>1 raw read, 0 extra fetch calls</strong>.</p>
+
+    <figure class="scene" id="scene-resume" data-scene="resume" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 4 · Fetched → parse failed → resume from Bronze → done</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play recovery</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 3.3 s</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="scroll-x">
+          <svg id="s4-svg" class="s4-svg svg-wide" viewBox="0 0 760 292" role="img" aria-label="Crash recovery: checkpoint fetched and raw gzip sealed; parse attempt 1 fails with rows not committed; resume reads the same raw gzip with matching sha256; parse attempt 2 succeeds with 20 rows; checkpoint done. Total HTTP requests: 1, no extra fetch.">
+            <path d="M 380 128 L 380 160 L 141 160 L 141 186" fill="none" stroke="var(--rule-strong)" stroke-width="1" stroke-dasharray="3 3" aria-hidden="true"/>
+            <g class="s4-card" id="s4-fetched">
+              <rect x="16" y="36" width="196" height="92" rx="4" fill="var(--paper-2)" stroke="var(--rule-strong)" stroke-width="1"/>
+              <text x="30" y="57" class="svg-eyebrow">02 · SQLITE CHECKPOINT</text>
+              <text id="s4-pill-fetched" x="30" y="82" class="svg-pill">fetched · raw sealed</text>
+              <text id="s4-sub-fetched" x="30" y="103" class="svg-mono">1 HTTP request · raw written</text>
+            </g>
+            <g class="s4-card is-good" id="s4-parse">
+              <rect x="282" y="36" width="196" height="92" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1"/>
+              <text x="296" y="57" class="svg-eyebrow">04 · PARSER</text>
+              <text id="s4-pill-parse" x="296" y="82" class="svg-pill">parsed · attempt 2</text>
+              <text id="s4-sub-parse" x="296" y="103" class="svg-mono">20 rows parsed · raw re-read</text>
+            </g>
+            <g class="s4-card is-good" id="s4-done">
+              <rect x="548" y="36" width="196" height="92" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1"/>
+              <text x="562" y="57" class="svg-eyebrow">06 · CHECKPOINT</text>
+              <text id="s4-pill-done" x="562" y="82" class="svg-pill">done · 60 of 60</text>
+              <text id="s4-sub-done" x="562" y="103" class="svg-mono">rows_parsed 20 · 2026-12-22</text>
+            </g>
+            <g class="s4-card is-raw-on" id="s4-raw">
+              <rect x="16" y="186" width="250" height="94" rx="4" fill="var(--paper-2)" stroke="var(--accent)" stroke-width="2"/>
+              <text x="30" y="207" class="svg-eyebrow">03 · BRONZE GZIP ARCHIVE</text>
+              <text x="30" y="226" class="svg-mono">season_xg/…/state=all_for/</text>
+              <text x="30" y="240" class="svg-mono">response.json.gz</text>
+              <text x="30" y="258" class="svg-mono">raw_sha256 09c2884d…a35795</text>
+            </g>
+            <g id="s4-raw-check">
+              <rect x="284" y="214" width="182" height="28" rx="14" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1"/>
+              <text x="375" y="232" text-anchor="middle" font-family="Avenir Next, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600" fill="var(--ink)">sha256 matches · raw intact</text>
+            </g>
+            <g id="s4-ledger">
+              <text x="744" y="212" text-anchor="end" class="svg-lab">HTTP requests: 1</text>
+              <text x="744" y="228" text-anchor="end" class="svg-mono">network untouched · 0 live calls</text>
+            </g>
+            <g id="s4-net-chip">
+              <rect x="548" y="239" width="196" height="28" rx="14" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1"/>
+              <text x="646" y="257" text-anchor="middle" font-family="Avenir Next, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600" fill="var(--ink)">no network · 0 extra fetch</text>
+            </g>
+            <g id="s4-token" class="s4-token" aria-hidden="true" style="opacity:0;transform:translate(105px,78px)">
+              <rect width="12" height="8" rx="2" fill="var(--accent-2)" stroke="var(--paper-2)" stroke-width="1.5"/>
+            </g>
+          </svg>
+        </div>
+        <div class="s4-lower">
+          <div class="s4-counts" aria-label="Checkpoint counts across the sweep">
+            <div class="s4-count" id="s4-c-pending"><span class="eyebrow">pending</span><strong>0</strong></div>
+            <div class="s4-count" id="s4-c-fetched"><span class="eyebrow">fetched</span><strong>0</strong></div>
+            <div class="s4-count is-on" id="s4-c-done"><span class="eyebrow">done</span><strong>60</strong></div>
+          </div>
+          <p class="mini" style="margin:0;flex:1 1 260px">Counts from the trace: pending 60 → after fetch <code>{pending: 59, fetched: 1}</code> → after crash <code>{done: 59, fetched: 1}</code> → after resume <code>{done: 60}</code>. Final target: <code>fetch_attempts=1</code>, <code>parse_attempts=2</code>, <code>rows_parsed=20</code>.</p>
+        </div>
+        <p class="s4-final" id="s4-final">Done · 1 HTTP request total · replayable from Bronze</p>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: fetched → parse attempt 1 failed → resume from raw (0 extra fetch) → parsed on attempt 2 → checkpoint done · counts {done: 60}.</p>
+      <figcaption><strong>Figure 4 — Crash-safe resume.</strong> The 60th checkpoint’s raw gzip is written to Bronze before parsing. An injected parse failure leaves it <code>fetched</code> with <code>rows_parsed = null</code>, <code>fetch_attempts = 1</code>, <code>parse_attempts = 1</code>. Resume reads the same file once; the second parse succeeds with 20 rows. Sweep counts: 59 done + 1 fetched → 60 done. HTTP requests total: 1.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table class="prose-table">
+        <thead><tr><th scope="col">Moment</th><th scope="col">status</th><th scope="col" class="num">fetch_attempts</th><th scope="col" class="num">parse_attempts</th><th scope="col" class="num">rows_parsed</th><th scope="col">last_error / note</th></tr></thead>
+        <tbody>
+          <tr><td>After fetch, before parse</td><td><code>fetched</code></td><td class="num">1</td><td class="num">0</td><td class="num">null</td><td>raw path + SHA-256 stored; checkpoint counts <code>{fetched: 1, pending: 59}</code></td></tr>
+          <tr><td>After injected parse failure</td><td><code>fetched</code></td><td class="num">1</td><td class="num">1</td><td class="num">null</td><td><code>InjectedParseError: simulated transient parser failure after raw verification; checkpoint stays fetched for raw-cache resume</code></td></tr>
+          <tr><td>After resume from raw</td><td><code>done</code></td><td class="num">1</td><td class="num">2</td><td class="num">20</td><td>resume raw reads 1 · extra fetch calls 0 · counts <code>{done: 60}</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout good">
+      <p><strong>Why this is safe:</strong> raw is the system of record. The parser never commits partial rows on failure, the checkpoint keeps the raw path + hash that were written at fetch time, and resume opens that file instead of touching the network. The sweep ends with 60 feed fetch calls, 61 parse attempts (1 injected failure), 1 raw resume read and 0 extra fetches.</p>
+    </div>
+  </section>
+
+  <!-- 06 KEYS -->
+  <section class="chapter" id="keys">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 06 · Key partitioning</p>
+      <h2>Checkpoint and season-stat keys keep states apart</h2>
+    </div>
+    <p>Two key sets carry the isolation. <strong>Checkpoints</strong> use eight columns so a sweep can pause at any state of any stage: <code>sweep_date</code>, <code>entity_scope</code> (team or player), <code>stage_id</code>, <code>category</code>, <code>subcategory</code>, <code>field</code>, <code>accumulation</code>, <code>filter_key</code>. <strong>Season-stat rows</strong> add <code>filter_key</code> and <code>snapshot_date</code> to the primary key so <code>all_for</code>, <code>exclude_penalties_for</code> and <code>against</code> land as three separate rows, not overwrites.</p>
+
+    <figure class="scene" id="scene-keys" data-scene="keys" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 5 · Composite keys &amp; xG state isolation</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play split</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 1.6 s</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="keys">
+          <p class="key-joined"><b>stats_checkpoints PRIMARY KEY</b> = sweep_date · entity_scope · stage_id · category · subcategory · field · accumulation · filter_key</p>
+          <div class="key-chips" id="key-chips" role="list" aria-label="Eight checkpoint key parts">
+            <span class="kchip" role="listitem" style="--kc:var(--accent)"><em>sweep_date</em>2026-12-22</span>
+            <span class="kchip" role="listitem" style="--kc:var(--accent-4)"><em>entity_scope</em>team</span>
+            <span class="kchip" role="listitem" style="--kc:var(--accent-4)"><em>stage_id</em>25544</span>
+            <span class="kchip" role="listitem" style="--kc:var(--accent-2)"><em>category</em>xg-teamstats</span>
+            <span class="kchip" role="listitem" style="--kc:var(--accent-2)"><em>subcategory</em>summary</span>
+            <span class="kchip" role="listitem" style="--kc:var(--accent-2)"><em>field</em>Overall</span>
+            <span class="kchip" role="listitem" style="--kc:var(--warn)"><em>accumulation</em>per_game</span>
+            <span class="kchip" role="listitem" style="--kc:var(--warn)"><em>filter_key</em>against=0&amp;incPens=1</span>
+          </div>
+          <div class="table-wrap key-table-wrap">
+            <table class="key-table" style="min-width:640px">
+              <thead><tr><th scope="col">Example unit</th><th scope="col">Full checkpoint key (8 parts)</th><th scope="col">Parsed rows</th></tr></thead>
+              <tbody id="key-rows">
+                <tr class="key-row"><td><span class="eyebrow" style="margin:0">crash target</span><strong>team · 25544</strong></td><td class="kcell">2026-12-22 · team · 25544 · xg-teamstats · summary · Overall · per_game · against=0&amp;incPens=1</td><td class="kcell">20 rows · parse 2 · done</td></tr>
+                <tr class="key-row"><td><strong>player · 25544</strong></td><td class="kcell">2026-12-22 · player · 25544 · xg-stats · summary · Overall · per_game · against=0&amp;incPens=1</td><td class="kcell">60 rows · parse 1 · done</td></tr>
+                <tr class="key-row"><td><strong>team · 25662</strong></td><td class="kcell">2026-12-22 · team · 25662 · xg-teamstats · summary · Overall · per_game · against=0&amp;incPens=1</td><td class="kcell">20 rows · parse 1 · done</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pk-cards" data-anim="pk">
+            <div class="card">
+              <h4>team_season_stats · primary key</h4>
+              <p class="layer-fact">(snapshot_date, stage_id, field, filter_key, whoscored_team_id)</p>
+              <p class="mini" style="margin:4px 0 0">702 rows · 4 stages × 3 named states × 3 splits · 234 rows per state</p>
+            </div>
+            <div class="card">
+              <h4>player_season_stats · primary key</h4>
+              <p class="layer-fact">(snapshot_date, stage_id, field, filter_key, whoscored_player_id)</p>
+              <p class="mini" style="margin:4px 0 0">1,404 rows · 4 stages × 2 named states × 3 splits · 702 rows per state (synthetic players)</p>
+            </div>
+          </div>
+          <p class="eyebrow" data-anim="xstates-label" style="margin:2px 0 0">Arsenal (team 13) · stage 25544 · field Overall · snapshot 2026-12-22 · synthetic xG payloads</p>
+          <div class="xstates" id="xstates">
+            <div class="xstate" data-anim="xstate" style="--xc:var(--accent-2)">
+              <span class="eyebrow">all_for</span>
+              <strong>16.22</strong>
+              <span class="xmeta">xg_per_match 1.0137<br>filter_key against=0&amp;incPens=1<br>raw_sha256 09c2884d4c5a…</span>
+            </div>
+            <div class="xstate" data-anim="xstate" style="--xc:var(--warn)">
+              <span class="eyebrow">exclude_penalties_for</span>
+              <strong>15.043</strong>
+              <span class="xmeta">xg_per_match 0.9402<br>filter_key against=0&amp;incPens=0<br>raw_sha256 2e176e78f342…</span>
+            </div>
+            <div class="xstate" data-anim="xstate" style="--xc:var(--accent-4)">
+              <span class="eyebrow">against</span>
+              <strong>10.401</strong>
+              <span class="xmeta">xg_per_match 0.6501<br>filter_key against=1&amp;incPens=0<br>raw_sha256 ebae4ce1ba67…</span>
+            </div>
+          </div>
+          <div class="stamp rule-badge" data-anim="badge">Write key = resume key · filter_key + snapshot_date isolate states</div>
+        </div>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: one 8-part checkpoint key splits into its parts; season rows keep filter_key + snapshot_date in the PK; Arsenal Overall shows 3 isolated xG values (16.22 / 15.043 / 10.401).</p>
+      <figcaption><strong>Figure 5 — Key partitioning.</strong> The crash target key is <code>2026-12-22 · team · 25544 · xg-teamstats · summary · Overall · per_game · against=0&amp;incPens=1</code>. Season stats reuse <code>filter_key</code> plus <code>snapshot_date</code> in their primary key, so Arsenal’s Overall rows stay distinct: <code>all_for</code> 16.22, <code>exclude_penalties_for</code> 15.043, <code>against</code> 10.401. Values come from synthetic xG payloads, not live observations.</figcaption>
+    </figure>
+
+    <p>The mock’s <code>team_season_stats</code> has 4 stages × 9 (team, state, split) groups; each group holds one row per team (20, 20, 18, 20 teams → 702 rows total). <code>player_season_stats</code> holds 1,404 rows (702 per named state) using deterministic synthetic players. Because <code>filter_key</code> and <code>snapshot_date</code> sit in both tables’ primary keys, re-running on another sweep date or adding a named state inserts new rows rather than overwriting old ones; the checkpoint key never includes the xG value itself, only the parameters that select the response.</p>
+  </section>
+
+  <!-- 07 SCATTER -->
+  <section class="chapter" id="scatter">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 07 · Chalkboard scatter &amp; event timeline</p>
+      <h2>Ten sampled events, one composite event key</h2>
+    </div>
+    <p>The chalkboard is derived from the same parsed event table. Below, 10 event rows sampled from the trace across all four matches are plotted on a shared 0–100 coordinate canvas and a cumulative-minute timeline. Press <strong>Play</strong> to sweep 0′ → 95′, drag or use arrow keys on the timeline to scrub, or filter by category. Coordinates and rows are trace sample values, not live data.</p>
+
+    <figure class="scene" id="scene-scatter" data-scene="scatter" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 6 · Sampled chalkboard scatter &amp; event timeline</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play sweep</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 3.2 s sweep</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="s6-top">
+          <div class="s6-filters" role="group" aria-label="Filter sampled chalkboard events">
+            <button type="button" class="fchip" data-filter="all" aria-pressed="true">All <span>10</span></button>
+            <button type="button" class="fchip" data-filter="goal" aria-pressed="false">Goals <span>4</span></button>
+            <button type="button" class="fchip" data-filter="card" aria-pressed="false">Cards <span>2</span></button>
+            <button type="button" class="fchip" data-filter="sub" aria-pressed="false">Subs <span>2</span></button>
+            <button type="button" class="fchip" data-filter="collision" aria-pressed="false">Collision pair <span>2</span></button>
+          </div>
+          <p class="s6-readout" id="s6-readout">Minute 95′ · 10 of 10 sampled events visible · 4 goals (1 own goal) · 2 cards · 2 substitutions · 2 other</p>
+        </div>
+        <div class="s6-svg-wrap">
+          <svg id="s6-svg" class="s6-svg" viewBox="0 0 760 470" role="img" aria-label="Composite chalkboard, sampled from 10 trace events across four matches: six events have coordinates and are plotted — four goals including one own goal at 93 minutes, one unsuccessful aerial at 78 minutes and one offside at 41 minutes; two cards and two substitutions have no coordinates and appear on the timeline only. Home attacks left to right, away right to left.">
+            <rect class="pitch-fill" x="60" y="28" width="640" height="404"/>
+            <rect class="pitch-line" x="60" y="28" width="640" height="404"/>
+            <line class="pitch-line" x1="380" y1="28" x2="380" y2="432"/>
+            <ellipse class="pitch-line" cx="380" cy="230" rx="58.6" ry="37"/>
+            <circle cx="380" cy="230" r="1.9" fill="var(--rule-strong)"/>
+            <rect class="pitch-line" x="60" y="112.8" width="105.6" height="234.4"/>
+            <rect class="pitch-line" x="594.4" y="112.8" width="105.6" height="234.4"/>
+            <rect class="pitch-line" x="60" y="177.5" width="37.1" height="105"/>
+            <rect class="pitch-line" x="662.9" y="177.5" width="37.1" height="105"/>
+            <rect class="pitch-line" x="44" y="197.7" width="16" height="64.6"/>
+            <rect class="pitch-line" x="700" y="197.7" width="16" height="64.6"/>
+            <circle cx="130.4" cy="230" r="1.9" fill="var(--rule-strong)"/>
+            <circle cx="629.6" cy="230" r="1.9" fill="var(--rule-strong)"/>
+            <text x="60" y="18" class="pitch-cap">HOME attacks left → right</text>
+            <text x="700" y="18" text-anchor="end" class="pitch-cap">← AWAY attacks right to left</text>
+            <text x="380" y="454" text-anchor="middle" class="pitch-cap">Composite canvas · sampled trace events · Opta-normalised x, y (0–100)</text>
+            <circle class="s6-ping" id="s6-ping-e1" cx="683.36" cy="261.92" r="6.6" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+<circle class="s6-ping" id="s6-ping-e2" cx="640.48" cy="222.73" r="6.6" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+<circle class="s6-ping" id="s6-ping-e8" cx="105.44" cy="227.58" r="6.6" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+<circle class="s6-ping" id="s6-ping-e10" cx="614.24" cy="248.18" r="6.6" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+            <g transform="translate(683.36 261.92)"><g class="s6-dot" id="s6-dot-e1" data-ev="e1" data-cat="goal"><circle r="6.6" fill="var(--accent)" stroke="var(--paper-2)" stroke-width="1.6"/><circle r="2.3" fill="var(--paper-2)"/></g></g>
+<g transform="translate(640.48 222.73)"><g class="s6-dot" id="s6-dot-e2" data-ev="e2" data-cat="goal"><circle r="6.6" fill="var(--accent)" stroke="var(--paper-2)" stroke-width="1.6"/><circle r="2.3" fill="var(--paper-2)"/></g></g>
+<g transform="translate(498.4 252.22)"><g class="s6-dot" id="s6-dot-e6" data-ev="e6" data-cat="other"><path d="M0,-6 L6,0 L0,6 L-6,0 Z" fill="none" stroke="var(--accent-3)" stroke-width="1.7"/></g></g>
+<g transform="translate(538.72 207.38)"><g class="s6-dot" id="s6-dot-e7" data-ev="e7" data-cat="other"><path d="M0,-6.2 L5.8,4.4 L-5.8,4.4 Z" fill="none" stroke="var(--accent-4)" stroke-width="1.7"/></g></g>
+<g transform="translate(105.44 227.58)"><g class="s6-dot" id="s6-dot-e8" data-ev="e8" data-cat="goal"><circle r="6.6" fill="var(--accent)" stroke="var(--paper-2)" stroke-width="1.6"/><circle r="2.3" fill="var(--paper-2)"/></g></g>
+<g transform="translate(614.24 248.18)"><g class="s6-dot" id="s6-dot-e10" data-ev="e10" data-cat="goal"><circle r="6.6" fill="var(--accent)" stroke="var(--paper-2)" stroke-width="1.6"/><circle r="2.3" fill="var(--paper-2)"/></g></g>
+            <text class="s6-svg-lab s6-evlabel" data-ev="e8" x="112" y="212" text-anchor="middle">OG 93′</text>
+          </svg>
+        </div>
+        <div class="s6-legend" aria-label="Chalkboard legend">
+          <span class="lk"><i class="g-ring"></i>Goal (filled ring)</span>
+          <span class="lk"><i class="g-tri"></i>Offside (triangle)</span>
+          <span class="lk"><i class="g-diam"></i>Aerial (diamond)</span>
+          <span class="lk"><i class="g-card"></i>Card · timeline only</span>
+          <span class="lk"><i class="g-sub"></i>Substitution · timeline only</span>
+          <span class="lk">OG = own goal (Valeri 93′, not a player goal)</span>
+        </div>
+        <div class="s6-timeline">
+          <p class="eyebrow" style="margin-bottom:2px">Cumulative minute · expanded_minute · slider 0–95′ (Shift + ←/→ steps 5′)</p>
+          <div class="s6-track" id="s6-track">
+            <div class="s6-axis-line" aria-hidden="true"></div>
+            <div id="s6-ticks" aria-hidden="true"><span class="s6-tick is-major" style="left:0.00%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:5.26%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:10.53%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:15.79%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:21.05%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:26.32%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:31.58%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:36.84%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:42.11%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:47.37%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:52.63%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:57.89%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:63.16%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:68.42%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:73.68%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:78.95%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:84.21%" aria-hidden="true"></span>
+<span class="s6-tick" style="left:89.47%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:94.74%" aria-hidden="true"></span>
+<span class="s6-tick is-major" style="left:100.00%" aria-hidden="true"></span></div>
+            <div id="s6-marks" aria-hidden="true"><span class="s6-mark" data-ev="e1" data-cat="goal" style="left:8.42%;top:9px" title="8′ Goal · goal"><i class="glyph g-goal" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e2" data-cat="goal" style="left:37.89%;top:9px" title="36′ Goal · goal"><i class="glyph g-goal" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e3" data-cat="card" style="left:60.00%;top:9px" title="57′ Card · second-yellow red"><i class="glyph g-card" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e4" data-cat="sub" style="left:67.37%;top:9px" title="64′ SubstitutionOff · sub off"><i class="glyph g-sub" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e5" data-cat="sub" style="left:67.37%;top:17px" title="64′ SubstitutionOn · sub on"><i class="glyph g-sub" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e6" data-cat="other" style="left:82.11%;top:9px" title="78′ Aerial · Aerial · unsuccessful"><i class="glyph g-other" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e7" data-cat="other" style="left:43.16%;top:9px" title="41′ OffsideGiven · OffsideGiven · unsuccessful"><i class="glyph g-other g-tri" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e8" data-cat="goal" style="left:97.89%;top:9px" title="93′ Goal · own goal"><i class="glyph g-goal" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e9" data-cat="card" style="left:100.00%;top:9px" title="95′ Card · yellow card"><i class="glyph g-card" aria-hidden="true"></i></span>
+<span class="s6-mark" data-ev="e10" data-cat="goal" style="left:96.84%;top:9px" title="92′ Goal · goal"><i class="glyph g-goal" aria-hidden="true"></i></span></div>
+            <div class="s6-cursor" id="s6-cursor" aria-hidden="true"></div>
+            <input type="range" id="s6-minute" min="0" max="95" step="1" value="95" aria-label="Match minute of sampled events, expanded minute 0 to 95">
+            <div id="s6-labels" aria-hidden="true"><span class="s6-tick-label at-start" style="left:0.00%">0′</span>
+<span class="s6-tick-label" style="left:15.79%">15′</span>
+<span class="s6-tick-label" style="left:31.58%">30′</span>
+<span class="s6-tick-label" style="left:47.37%">45′</span>
+<span class="s6-tick-label" style="left:63.16%">60′</span>
+<span class="s6-tick-label" style="left:78.95%">75′</span>
+<span class="s6-tick-label" style="left:94.74%">90′</span>
+<span class="s6-tick-label at-end" style="left:100.00%">95′</span></div>
+          </div>
+        </div>
+        <div class="grid-2 s6-notes">
+          <div class="callout good">
+            <p><strong>Composite event key keeps the collision pair.</strong> Primary key <code>(whoscored_match_id, source_event_id, source_event_seq)</code>. For EPL match 1983703, <code>source_event_id = 3011955239</code> appears twice:</p>
+            <code class="s6-key">seq 493&nbsp;&nbsp; · Aerial&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; · 78′ expanded (75′) · away · (68.5, 44.5)</code>
+            <code class="s6-key">seq 11388 · OffsideGiven · 41′ expanded (41′) · home · (74.8, 55.6)</code>
+            <p style="margin:5px 0 0">A two-column key on <code>(match_id, source_event_id)</code> would have dropped one row. Both survive: 1,514 unique EPL events (1,514 of 1,514), 6,007 events overall.</p>
+          </div>
+          <div class="callout warn">
+            <p><strong>Sampled, not a single match.</strong> 10 sample rows are drawn from the 6,007-row trace across all four captured matches. Six carry 0–100 coordinates and are plotted; two cards (João Gomes second-yellow 57′, Tim Boss yellow 95′) and two substitutions (Malo Gusto off / Cole Palmer on, 64′) carry <code>x = y = 0</code> and appear on the timeline only.</p>
+            <p style="margin:5px 0 0"><strong>Reading the axis:</strong> a dot or marker appears when cumulative minute ≥ its <code>expanded_minute</code>. Own-goal note: Emanuele Valeri’s 93′ own goal is a Goal event for the score but is not credited to his player goals.</p>
+          </div>
+        </div>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: minute 95′ · 10 of 10 sampled events visible · 4 goals (1 own goal) · 2 cards · 2 substitutions · 2 other.</p>
+      <figcaption><strong>Figure 6 — Chalkboard scatter and event timeline.</strong> Ten real trace sample rows, six plotted dots (four goals including one own goal, one Aerial, one OffsideGiven), four timeline-only ticks. Composite key <code>(whoscored_match_id, source_event_id, source_event_seq)</code> preserves <code>source_event_id 3011955239</code> at seq 493 (Aerial) and seq 11388 (OffsideGiven). Idle state is minute 95′; Play sweeps from 0′ in 3.2 s; filter chips and the slider update immediately.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 08 EXPLORER -->
+  <section class="chapter" id="explorer">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 08 · Trace explorer</p>
+      <h2>Sampled rows, searchable and filterable</h2>
+    </div>
+    <p>The explorer shows only sampled rows from the trace — not a dump of the databases. Use the dataset tabs, the search box and the filter select to inspect each shape: 14 player-match cases, the 10 sampled events, 12 standings rows (top three of each league), the Arsenal xG state rows, representative checkpoint rows and the request plan.</p>
+
+    <figure class="scene" id="scene-explorer" data-scene="explorer" data-state="idle">
+      <div class="scene-head">
+        <p class="chapter-num">Figure 7 · Trace explorer: sample rows by dataset</p>
+        <div class="scene-controls">
+          <button type="button" class="scene-play" data-action="play">▶ Play reveal</button>
+          <button type="button" class="scene-reset" data-action="reset">Reset</button>
+          <span class="scene-dur mini">≈ 0.9 s</span>
+        </div>
+      </div>
+      <div class="scene-stage">
+        <div class="explorer" id="trace-explorer">
+          <div class="explorer-bar">
+            <div class="explorer-tabs" role="tablist" aria-label="Trace sample datasets">
+              <button type="button" role="tab" id="ex-tab-players" aria-controls="ex-panel" aria-selected="true" tabindex="0" data-set="players">Players <span class="ex-n">14</span></button>
+              <button type="button" role="tab" id="ex-tab-events" aria-controls="ex-panel" aria-selected="false" tabindex="-1" data-set="events">Events <span class="ex-n">10</span></button>
+              <button type="button" role="tab" id="ex-tab-standings" aria-controls="ex-panel" aria-selected="false" tabindex="-1" data-set="standings">Standings <span class="ex-n">12</span></button>
+              <button type="button" role="tab" id="ex-tab-team_xg" aria-controls="ex-panel" aria-selected="false" tabindex="-1" data-set="team_xg">Team xG <span class="ex-n">3</span></button>
+              <button type="button" role="tab" id="ex-tab-player_xg" aria-controls="ex-panel" aria-selected="false" tabindex="-1" data-set="player_xg">Player xG <span class="ex-n">6</span></button>
+              <button type="button" role="tab" id="ex-tab-checkpoints" aria-controls="ex-panel" aria-selected="false" tabindex="-1" data-set="checkpoints">Checkpoints <span class="ex-n">8</span></button>
+              <button type="button" role="tab" id="ex-tab-plan" aria-controls="ex-panel" aria-selected="false" tabindex="-1" data-set="plan">Plan <span class="ex-n">5</span></button>
+            </div>
+            <div class="explorer-controls">
+              <label class="efield" for="ex-search">Search rows
+                <input type="search" id="ex-search" placeholder="player, state, event…" autocomplete="off" spellcheck="false">
+              </label>
+              <label class="efield" for="ex-filter">Filter
+                <select id="ex-filter"><option value="">All</option></select>
+              </label>
+            </div>
+          </div>
+          <p class="ex-caption mini" id="ex-caption">player_match_stats · 14 sample rows of 175 across 4 matches (one row per notable case)</p>
+          <div class="table-wrap" role="tabpanel" id="ex-panel" aria-labelledby="ex-tab-players" tabindex="0">
+            <table class="data-table" id="ex-table" data-ds="players">
+              <caption id="ex-table-caption">player_match_stats · 14 sample rows of 175 across 4 matches (one row per notable case)</caption>
+              <thead id="ex-head"><tr><th scope="col">Player</th><th scope="col">League</th><th scope="col">Pos</th><th scope="col">Side</th><th scope="col" class="num">Min</th><th scope="col" class="num">G</th><th scope="col" class="num">A</th><th scope="col" class="num">Y</th><th scope="col" class="num">R</th><th scope="col" class="num">Sh</th><th scope="col" class="num">Pass</th><th scope="col" class="num">Pass%</th><th scope="col" class="num">Rating</th><th scope="col">Note</th></tr></thead>
+              <tbody id="ex-body"><tr><td>Alysson</td><td>Premier League</td><td>AMR</td><td>Away</td><td class="num">75</td><td class="num">2</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num">66.67</td><td class="num">8.08</td><td>2 goals · off 75′</td></tr>
+<tr><td>Johan Manzambi</td><td>Premier League</td><td>AML</td><td>Away</td><td class="num">80</td><td class="num">0</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">12</td><td class="num">66.67</td><td class="num">8.04</td><td>2 assists · off 80′</td></tr>
+<tr class="is-red"><td>João Gomes</td><td>Premier League</td><td>DMC</td><td>Away</td><td class="num">57</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">19</td><td class="num">78.95</td><td class="num">5.73</td><td>2nd-yellow red · 57′</td></tr>
+<tr><td>Cole Palmer</td><td>Premier League</td><td>Sub</td><td>Home</td><td class="num">26</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">27</td><td class="num">88.89</td><td class="num">6.36</td><td>sub on 64′ · 26′</td></tr>
+<tr><td>Emiliano Martínez</td><td>Premier League</td><td>GK</td><td>Home</td><td class="num">90</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">29</td><td class="num">93.10</td><td class="num">5.93</td><td>full 90′ · GK</td></tr>
+<tr class="is-bench"><td>Jordan Henderson</td><td>Premier League</td><td>Sub</td><td>Home</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>—</td><td>—</td><td>unused bench · 0′</td></tr>
+<tr><td>Giorgi Kochorashvili</td><td>LaLiga</td><td>Sub</td><td>Home</td><td class="num">15</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">9</td><td class="num">66.67</td><td class="num">7.50</td><td>sub on 75′ · 1G 1A</td></tr>
+<tr><td>Marc Scuri</td><td>LaLiga</td><td>Sub</td><td>Home</td><td class="num">3</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">1</td><td class="num">100.00</td><td class="num">7.07</td><td>sub on 87′ · 92′ goal</td></tr>
+<tr><td>Rubén Vargas</td><td>LaLiga</td><td>AMR</td><td>Home</td><td class="num">75</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">5</td><td class="num">23</td><td class="num">69.57</td><td class="num">7.69</td><td>starter off 75′ · 1G</td></tr>
+<tr><td>Albert Grønbæk</td><td>Bundesliga</td><td>FW</td><td>Away</td><td class="num">74</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">16</td><td class="num">75.00</td><td class="num">7.24</td><td>off 74′ · 1G</td></tr>
+<tr class="is-bench"><td>Tim Boss</td><td>Bundesliga</td><td>Sub</td><td>Home</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>—</td><td>—</td><td>unused bench · 0′ · yellow</td></tr>
+<tr><td>Emanuele Valeri</td><td>Serie A</td><td>DML</td><td>Away</td><td class="num">90</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">15</td><td class="num">66.67</td><td class="num">5.29</td><td>1G · 93′ OG not credited</td></tr>
+<tr><td>Benja Domínguez</td><td>Serie A</td><td>Sub</td><td>Home</td><td class="num">11</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">7</td><td class="num">85.71</td><td class="num">7.29</td><td>sub on 79′ · 1G</td></tr>
+<tr><td>Kieron Bowie</td><td>Serie A</td><td>Sub</td><td>Home</td><td class="num">4</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">100.00</td><td class="num">6.89</td><td>sub on 86′ · 1A</td></tr></tbody>
+            </table>
+          </div>
+          <p class="ex-count mini" id="ex-count" role="status" aria-live="polite">Showing 14 of 14 sample rows</p>
+          <p class="ex-note mini" id="ex-note">Trace holds 175 player_match_stats rows (starters 88 · appeared 126 · unused bench 49).</p>
+        </div>
+      </div>
+      <p class="scene-status" role="status" aria-live="polite">Final state: 14 of 14 player sample rows visible.</p>
+      <figcaption><strong>Figure 7 — Trace explorer.</strong> Searchable, filterable sample tables. Players shows 14 notable player-match rows: Alysson (2 goals, 75′), Johan Manzambi (2 assists, 80′), João Gomes (second-yellow red, 57′, 1 yellow + 1 red), Jordan Henderson (unused bench, 0′), Tim Boss (unused bench, 0′, yellow), Emanuele Valeri (1 goal; 93′ own goal not credited) and others. Events exposes the collision pair; Standings shows 12 of 78 rows (20/20/18/20 across four leagues); Team xG isolates Arsenal’s 16.22 / 15.043 / 10.401.</figcaption>
+    </figure>
+
+    <div class="grid-2">
+      <div class="callout">
+        <p><strong>Player samples worth finding:</strong> search <code>Alysson</code> (2 goals, 75′), <code>Manzambi</code> (2 assists, 80′), <code>Gomes</code> (second-yellow red: 1 yellow, 1 red, 57′), <code>Henderson</code> (unused bench, 0′), <code>Boss</code> (unused bench, 0′, yet a yellow-card event), <code>Valeri</code> (1 player goal; the 93′ own goal counts for Sassuolo’s team total, not his player goals).</p>
+      </div>
+      <div class="callout good">
+        <p><strong>Minutes formula exercised on real rows:</strong> Alysson 75′ (subbed off), Manzambi 80′ (subbed off), João Gomes 57′ (second-yellow dismissal before the 90′ cap), Henderson 0′ (unused bench), Cole Palmer 26′ (on at 64′), plus two EPL substitutes who enter at 90′ and therefore record 0 regulation minutes while <code>appeared=true</code>. All 11 synthetic formula checks pass, covering straight-red and 105′/120′ caps absent from the four captures.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 LAYER INSPECTOR -->
+  <section class="chapter" id="layers">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 09 · Layer inspector</p>
+      <h2>Seven layers, one panel at a time</h2>
+    </div>
+    <p>Each tab holds three facts and a static mini schematic for one layer. Use the mouse or the arrow keys / Home / End when a tab has focus. With JavaScript unavailable or printing, all seven panels are shown stacked. <span class="mini">(The tab strip follows the WAI-ARIA tabs pattern: roving tabindex, <code>aria-selected</code>, and labelled tab panels.)</span></p>
+
+    <div class="inspector" id="inspector">
+      <div class="layer-tabs" role="tablist" aria-label="Pipeline layers">
+        <button type="button" role="tab" class="layer-tab" id="ltab-00" aria-controls="lpanel-00" aria-selected="true" tabindex="0" data-layer="00" style="--layer:var(--accent-4)">00 Source</button>
+        <button type="button" role="tab" class="layer-tab" id="ltab-01" aria-controls="lpanel-01" aria-selected="false" tabindex="-1" data-layer="01" style="--layer:var(--rule-strong)">01 Fixture catalog</button>
+        <button type="button" role="tab" class="layer-tab" id="ltab-02" aria-controls="lpanel-02" aria-selected="false" tabindex="-1" data-layer="02" style="--layer:var(--accent-3)">02 SQLite jobs</button>
+        <button type="button" role="tab" class="layer-tab" id="ltab-03" aria-controls="lpanel-03" aria-selected="false" tabindex="-1" data-layer="03" style="--layer:var(--accent)">03 Bronze gzip</button>
+        <button type="button" role="tab" class="layer-tab" id="ltab-04" aria-controls="lpanel-04" aria-selected="false" tabindex="-1" data-layer="04" style="--layer:var(--accent-2)">04 Parser</button>
+        <button type="button" role="tab" class="layer-tab" id="ltab-05" aria-controls="lpanel-05" aria-selected="false" tabindex="-1" data-layer="05" style="--layer:var(--accent-2)">05 DuckDB marts</button>
+        <button type="button" role="tab" class="layer-tab" id="ltab-06" aria-controls="lpanel-06" aria-selected="false" tabindex="-1" data-layer="06" style="--layer:var(--warn)">06 Checkpoints</button>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-00" aria-labelledby="ltab-00" data-layer="00" tabindex="0">
+        <p class="layer-headline"><strong>00 Source · 1 match HTML document = 1 GET.</strong> Four finished fixtures, four pages, nothing fetched live in this mock.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>ID</h4><p class="layer-fact">whoscored_match_id=1983703<br>4 matches: 1983703, 1993984, 1995561, 1981014</p></div>
+          <div class="card"><h4>Policy</h4><p class="layer-fact">robots re-checked · single paced worker · no retries on 403 / 429 / gate · 0 live requests here</p></div>
+          <div class="card"><h4>Artifact</h4><p class="layer-fact">matchCentreData embedded<br>1,081,950 B for EPL 1983703 (76.4% of HTML)</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box is-layer">4 captured match HTML pages</span><span class="sch-arrow">→</span><span class="sch-box">1 doc / match</span><span class="sch-arrow">→</span><span class="sch-box">5,700,594 B raw</span></div>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-01" aria-labelledby="ltab-01" data-layer="01" tabindex="0" hidden>
+        <p class="layer-headline"><strong>01 Fixture catalog · fixture → match_id, locally.</strong> Joins the captured fixture to its league, stage, season and kickoff without a network lookup.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>Join</h4><p class="layer-fact">fixture id ↔ whoscored_match_id<br>4 rows: EPL 1983703, LaLiga 1993984, Bundesliga 1995561, Serie A 1981014</p></div>
+          <div class="card"><h4>Scope</h4><p class="layer-fact">finished matches only: statusCode=6 · periodCode=7 · elapsed=FT<br>4 leagues · 4 stages</p></div>
+          <div class="card"><h4>Time &amp; network</h4><p class="layer-fact">startTime naive → fixed December offset (EPL +0, others +1) → UTC; next_check = kickoff + 125 min. 0 calls from this layer.</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box">fixture 1983703</span><span class="sch-arrow">→</span><span class="sch-box">EPL · stage 25544</span><span class="sch-arrow">→</span><span class="sch-box">kickoff 2026-12-21T20:00:00Z</span><span class="sch-arrow">→</span><span class="sch-box">check 22:05:00Z</span></div>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-02" aria-labelledby="ltab-02" data-layer="02" tabindex="0" hidden>
+        <p class="layer-headline"><strong>02 SQLite jobs · state machine + lock.</strong> Four scrape jobs move from queued to parsed with append-only events; 60 xG checkpoints use the same durable store.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>States</h4><p class="layer-fact">pending → in_progress → fetched → parsed<br>4 jobs parsed · 16 scrape_job_events</p></div>
+          <div class="card"><h4>Checkpoints</h4><p class="layer-fact">pending → fetched → done<br>60 rows · final counts {done: 60}<br>parse failure keeps status fetched</p></div>
+          <div class="card"><h4>Runtime</h4><p class="layer-fact">WAL · busy_timeout · lock file · raw_path / raw_sha256 stored at fetch time</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box">pending</span><span class="sch-arrow">→</span><span class="sch-box">in_progress</span><span class="sch-arrow">→</span><span class="sch-box">fetched</span><span class="sch-arrow">→</span><span class="sch-box is-layer">parsed</span><span class="sch-arrow">·</span><span class="sch-box">fetch_attempts 1</span></div>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-03" aria-labelledby="ltab-03" data-layer="03" tabindex="0" hidden>
+        <p class="layer-headline"><strong>03 Bronze gzip · raw bytes are the source of truth.</strong> Every fetched artifact is written atomically as gzip with mtime 0 and hashed as stored.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>Artifact</h4><p class="layer-fact">bronze/match_html/match_id=1983703/match.html.gz<br>138,090 B gz · 1,416,127 B raw · 10.26×</p></div>
+          <div class="card"><h4>Hash semantics</h4><p class="layer-fact">raw_sha256 = SHA-256 of stored .gz bytes<br>11825849705a9c8286a6ea0090231518eb9856ab7cda7a50d9f8024b07420f4e<br>uncompressed_sha256 also stored</p></div>
+          <div class="card"><h4>Totals</h4><p class="layer-fact">68 .gz artifacts · 882,698 B<br>match 563,776 B · standings 258,584 B · xG 60,338 B</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box">raw HTML 1,416,127 B</span><span class="sch-arrow">→</span><span class="sch-box is-layer">gzip(level 9, mtime 0)</span><span class="sch-arrow">→</span><span class="sch-box">match.html.gz 138,090 B</span><span class="sch-arrow">→</span><span class="sch-box">sha256 11825849…</span></div>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-04" aria-labelledby="ltab-04" data-layer="04" tabindex="0" hidden>
+        <p class="layer-headline"><strong>04 Parser · raw → validated rows, or reject.</strong> Strict payload validation runs before any write; a failed parse leaves no partial rows.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>Validation</h4><p class="layer-fact">strict payload before write · players + events + qualifiers · 0 null source_event_id</p></div>
+          <div class="card"><h4>Retry</h4><p class="layer-fact">attempt 2 re-reads the same gzip from raw<br>1 raw resume read · 0 extra fetch calls</p></div>
+          <div class="card"><h4>Output</h4><p class="layer-fact">player_match_stats 175 rows<br>match_events 6,007 rows<br>154 incident duplicates dropped</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box is-layer">read raw .gz</span><span class="sch-arrow">→</span><span class="sch-box">verify sha256</span><span class="sch-arrow">→</span><span class="sch-box">validate payload</span><span class="sch-arrow">→</span><span class="sch-box">rows or reject</span></div>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-05" aria-labelledby="ltab-05" data-layer="05" tabindex="0" hidden>
+        <p class="layer-headline"><strong>05 DuckDB marts · idempotent marts.</strong> Match-level player statistics and events, plus season xG tables keyed by filter state.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>player_match_stats</h4><p class="layer-fact">175 rows · keyed by (whoscored_match_id, whoscored_player_id)<br>35 additive counts + possession_count + 4 ratios + hash</p></div>
+          <div class="card"><h4>match_events</h4><p class="layer-fact">6,007 rows · PK (whoscored_match_id, source_event_id, source_event_seq)<br>source_event_id BIGINT (max 3,011,970,427) · 1 ID collision kept</p></div>
+          <div class="card"><h4>Season stats</h4><p class="layer-fact">team_season_stats 702 rows<br>player_season_stats 1,404 rows<br>PK includes filter_key + snapshot_date</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box is-layer">player_match_stats 175</span><span class="sch-arrow">+</span><span class="sch-box is-layer">match_events 6,007</span><span class="sch-arrow">+</span><span class="sch-box">standings_snapshots 78</span><span class="sch-arrow">+</span><span class="sch-box">season xG 2,106</span></div>
+      </div>
+
+      <div class="layer-panel" role="tabpanel" id="lpanel-06" aria-labelledby="ltab-06" data-layer="06" tabindex="0" hidden>
+        <p class="layer-headline"><strong>06 Checkpoints · 8-part key resumes without redoing work.</strong> Daily slices and match-once units are isolated by date, scope, stage, category, field, accumulation and filter.</p>
+        <div class="layer-grid">
+          <div class="card"><h4>Key</h4><p class="layer-fact">sweep_date · entity_scope · stage_id · category · subcategory · field · accumulation · filter_key</p></div>
+          <div class="card"><h4>Grains</h4><p class="layer-fact">match-once: match:142 · stage:25544 · standings:ENG_PL:2026 · snapshot_date 2026-12-22 for daily slices; — for match-once work</p></div>
+          <div class="card"><h4>Resume</h4><p class="layer-fact">skip done, continue at next unit<br>59 done + 1 fetched → 60 done<br>1 raw read · 0 extra fetch</p></div>
+        </div>
+        <div class="schematic"><span class="sch-box is-layer" style="--layer:var(--accent)">2026-12-22</span><span class="sch-box is-layer" style="--layer:var(--accent-4)">team</span><span class="sch-box is-layer" style="--layer:var(--accent-4)">25544</span><span class="sch-box is-layer" style="--layer:var(--accent-2)">xg-teamstats</span><span class="sch-box is-layer" style="--layer:var(--accent-2)">summary</span><span class="sch-box is-layer" style="--layer:var(--accent-2)">Overall</span><span class="sch-box is-layer" style="--layer:var(--warn)">per_game</span><span class="sch-box is-layer" style="--layer:var(--warn)">against=0&amp;incPens=1</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 EVIDENCE -->
+  <section class="chapter" id="evidence">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 10 · Evidence, limits &amp; how to run</p>
+      <h2>Reproduce the mock run offline</h2>
+    </div>
+    <h3>How to run <code>scripts/mock_phase1.py</code></h3>
+    <p>The script is self-contained (stdlib + DuckDB + Pydantic) and reads the eight captured HTML pages from the Phase 1.0 probe directory. It writes <code>trace.json</code>, <code>summary.md</code>, <code>ops.sqlite3</code>, <code>analytics.duckdb</code> and <code>bronze/</code> under the chosen root, resetting only its own outputs there.</p>
+    <pre><code>uv run python scripts/mock_phase1.py ^
+  --root C:\Users\Viren\AppData\Local\Temp\opencode\mock_run ^
+  --probe-dir C:\Users\Viren\AppData\Local\Temp\opencode\phase1_probe</code></pre>
+    <p class="mini">The probe directory must contain the four match HTML files and four standings HTML files named in <code>FIXTURE_SPECS</code> (<code>target_match_1983703.html</code>, <code>finished_la-liga_1993984.html</code>, <code>finished_bundesliga_1995561.html</code>, <code>finished_serie-a_1981014.html</code>, <code>target_standings_25544.html</code>, <code>stage_la-liga.html</code>, <code>stage_bundesliga.html</code>, <code>stage_serie-a.html</code>). The run takes about 9.7 s on the capture set and makes no network calls.</p>
+
+    <h3>Assumptions and limitations (read before quoting a number)</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>Mocked inputs</h4>
+        <ul>
+          <li><strong>xG season stats are synthetic.</strong> All 60 feed responses are deterministic mocked JSON following the <code>getteamstatistics</code> / <code>getplayerstatistics</code> key shapes. The 16.22 / 15.043 / 10.401 and 2,106 season rows are not live xG observations.</li>
+          <li><strong>Timezone offsets are fixed.</strong> Source <code>startTime</code> is naive venue-local time. The mock applies December offsets (EPL +0 h; LaLiga, Bundesliga, Serie A +1 h) to compute UTC kickoff and <code>next_check_at = kickoff + 125 min</code>. A production discovery refresh must carry an explicit zone.</li>
+          <li><strong>No live network.</strong> <code>meta.live_network_requests = 0</code>; the live Edge/Patchright browser binary fetch is still pending and is not exercised by this mock.</li>
+          <li><strong>Raw HTML is not embedded</strong> in this report or its trace sample; Bronze holds the gzip bytes and hashes.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Scope cuts and capture limits</h4>
+        <ul>
+          <li><strong>No straight red or extra time</strong> appears in the four captured matches. João Gomes’ second-yellow red at 57′ is the real red-card minutes test; 11 synthetic formula checks cover straight-red and 105′ / 120′ caps.</li>
+          <li><strong>Two EPL substitutes</strong> (Aaron Wan-Bissaka, Ross Barkley) come on at <code>expandedMinute 90</code>, so the cap = 90 formula gives them 0 regulation minutes while <code>appeared=true</code> (non-empty stats).</li>
+          <li><strong>xG-only sweep:</strong> Detailed per-90 tables, default positional/situational calls and non-xG core season tabs are cut; season stats cover named xG states only.</li>
+          <li><code>throwInAccuracy</code> is skipped as corrupt/misaligned; throw-in accuracy is derivable from <code>throw_ins_accurate / throw_ins_total</code>. Standings snapshot date is fixed to 2026-12-22 and Overall only.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Reviewer checklist</h3>
+    <ul>
+      <li><code>player_match_stats</code> has 35 additive count columns + <code>possession_count</code> + 4 ratio columns; no raw rate maps or <code>throwInAccuracy</code>.</li>
+      <li><code>match_events</code> PK is <code>(whoscored_match_id, source_event_id, source_event_seq)</code>; the EPL <code>3011955239</code> pair survives; 154 incident duplicates dropped.</li>
+      <li>Minutes formula caps at 90 / 105 / 120 by <code>maxPeriod</code> and handles starter, substitute on/off, red card and unused bench; 11 synthetic checks pass.</li>
+      <li>Standings parsed from <code>standings-&lt;stage&gt;-grid</code> (Overall) for all four stages: 20 / 20 / 18 / 20 = 78 rows.</li>
+      <li>Checkpoint key is the 8-part composite; lifecycle <code>pending → fetched → done</code>; crash target returns to <code>done</code> with 1 raw read and 0 extra fetch.</li>
+      <li>Season-stat PK contains <code>filter_key</code> + <code>snapshot_date</code>; Arsenal Overall shows three distinct values across three states.</li>
+      <li>No production code, data, script or unrelated report was modified by this report build; the technical report is <code>docs/reports/v1-mock-run.md</code>.</li>
+    </ul>
+
+    <div class="footer">
+      <p><strong>Mock-Run Report — Offline Phase 1 Replay</strong></p>
+      <p>Generated for the DataDerby Phase 1 mock run · 22 December 2026 · self-contained single HTML, no external requests, printable · companion: <a href="v1-mock-run.md">v1-mock-run.md</a> · index: <a href="README.md">docs/reports/README.md</a></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var root = document.documentElement;
+  var EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+  var EASE_MOVE = "cubic-bezier(0.77, 0, 0.175, 1)";
+  var mqReduce = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+  function prefersReduce() { return !!(mqReduce && mqReduce.matches); }
+  function motionOff() { return prefersReduce() || root.getAttribute("data-motion") === "off"; }
+  function safeGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+  function safeSet(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* storage unavailable */ } }
+  function $(id) { return document.getElementById(id); }
+  function $$(selector, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(selector)); }
+  function fmtInt(n) { return Math.round(n).toLocaleString("en-US"); }
+
+  /* ------------------------------------------------------------------ */
+  /* Reading controls: font scale, theme, motion, progress              */
+  /* ------------------------------------------------------------------ */
+
+  var progressBar = $("progress-bar");
+  function updateProgress() {
+    var doc = document.documentElement;
+    var scrollable = doc.scrollHeight - window.innerHeight;
+    var top = window.pageYOffset || doc.scrollTop || 0;
+    var ratio = scrollable > 0 ? top / scrollable : 0;
+    ratio = Math.max(0, Math.min(1, ratio));
+    if (progressBar) progressBar.style.transform = "scaleX(" + ratio.toFixed(4) + ")";
+  }
+
+  var fontScale = parseFloat(safeGet("dd-mock-font") || "1");
+  if (!isFinite(fontScale) || fontScale < 0.85 || fontScale > 1.4) fontScale = 1;
+  function applyFontScale() {
+    root.style.setProperty("--font-scale", fontScale.toFixed(2));
+    safeSet("dd-mock-font", fontScale.toFixed(2));
+    updateProgress();
+  }
+  var fontDec = $("font-dec");
+  var fontInc = $("font-inc");
+  if (fontDec) fontDec.addEventListener("click", function () {
+    fontScale = Math.max(0.85, Math.round((fontScale - 0.05) * 100) / 100);
+    applyFontScale();
+  });
+  if (fontInc) fontInc.addEventListener("click", function () {
+    fontScale = Math.min(1.4, Math.round((fontScale + 0.05) * 100) / 100);
+    applyFontScale();
+  });
+  applyFontScale();
+
+  var themeButton = $("theme-toggle");
+  if (safeGet("dd-mock-theme") === "night") root.setAttribute("data-theme", "night");
+  function syncTheme() {
+    var night = root.getAttribute("data-theme") === "night";
+    if (!themeButton) return;
+    themeButton.textContent = night ? "Paper" : "Night";
+    themeButton.setAttribute("aria-pressed", night ? "true" : "false");
+  }
+  syncTheme();
+  if (themeButton) themeButton.addEventListener("click", function () {
+    if (root.getAttribute("data-theme") === "night") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", "night");
+    safeSet("dd-mock-theme", root.getAttribute("data-theme") === "night" ? "night" : "paper");
+    syncTheme();
+  });
+
+  var motionButton = $("motion-toggle");
+  if (safeGet("dd-mock-motion") === "off") root.setAttribute("data-motion", "off");
+  function syncMotion() {
+    var off = root.getAttribute("data-motion") === "off";
+    if (!motionButton) return;
+    motionButton.textContent = off ? "Motion: Off" : "Motion: On";
+    motionButton.setAttribute("aria-pressed", off ? "true" : "false");
+  }
+  syncMotion();
+  if (motionButton) motionButton.addEventListener("click", function () {
+    var wasOff = root.getAttribute("data-motion") === "off";
+    if (wasOff) root.removeAttribute("data-motion");
+    else root.setAttribute("data-motion", "off");
+    safeSet("dd-mock-motion", wasOff ? "on" : "off");
+    syncMotion();
+    if (!wasOff) stopEverythingForMotionOff();
+  });
+
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  window.addEventListener("resize", updateProgress);
+  updateProgress();
+
+  /* ------------------------------------------------------------------ */
+  /* Motion primitives                                                   */
+  /* ------------------------------------------------------------------ */
+
+  function anim(run, el, from, to, dur, easing, delay) {
+    if (!el || !el.animate) return null;
+    var options = { duration: dur, easing: easing || EASE_OUT, delay: delay || 0, fill: "none" };
+    var a = el.animate([from, to], options);
+    if (run && run.anims) run.anims.push(a);
+    return a;
+  }
+
+  function animIn(run, el, from, to, dur, delay, easing) {
+    if (!el) return;
+    el.style.opacity = String(to.opacity != null ? to.opacity : 1);
+    if (to.transform != null) el.style.transform = to.transform;
+    if (motionOff()) return;
+    anim(run, el, from, to, dur || 200, easing || EASE_OUT, delay || 0);
+  }
+
+  function revealUp(run, el, dur, delay, y) {
+    if (!el) return;
+    var yy = y == null ? 6 : y;
+    animIn(run, el, { opacity: 0, transform: "translateY(" + yy + "px)" }, { opacity: 1, transform: "translateY(0px)" }, dur || 220, delay || 0, EASE_OUT);
+  }
+
+  function revealFade(run, el, dur, delay) {
+    if (!el) return;
+    animIn(run, el, { opacity: 0, transform: "translateY(0px)" }, { opacity: 1, transform: "translateY(0px)" }, dur || 180, delay || 0, EASE_OUT);
+  }
+
+  function clearEl(el) {
+    if (!el) return;
+    el.style.opacity = "";
+    el.style.transform = "";
+  }
+
+  function hideForPlay(el, fromTransform, fromOpacity) {
+    if (!el) return;
+    el.style.opacity = fromOpacity == null ? "0" : String(fromOpacity);
+    if (fromTransform) el.style.transform = fromTransform;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Scene runner: one active run; Play cancels and snaps others         */
+  /* ------------------------------------------------------------------ */
+
+  var currentRun = null;
+
+  function cancelRun(run, restoreRest) {
+    if (!run) return;
+    var i;
+    for (i = 0; i < run.timers.length; i++) clearTimeout(run.timers[i]);
+    for (i = 0; i < run.rafs.length; i++) cancelAnimationFrame(run.rafs[i]);
+    for (i = 0; i < run.anims.length; i++) { try { run.anims[i].cancel(); } catch (e) { /* already finished */ } }
+    run.timers.length = 0;
+    run.rafs.length = 0;
+    run.anims.length = 0;
+    if (run.def && run.def.resetDom) run.def.resetDom(run);
+    if (run.def && run.def.statusEl) run.def.statusEl.textContent = restoreRest ? run.rest : run.def.finalLabel;
+    if (run.fig) run.fig.setAttribute("data-state", restoreRest ? "idle" : "done");
+    run.ended = true;
+  }
+
+  function playScene(def) {
+    if (currentRun) { cancelRun(currentRun, false); currentRun = null; }
+    var fig = document.getElementById(def.fig);
+    if (!fig) return;
+    var run = { def: def, fig: fig, timers: [], rafs: [], anims: [], ended: false, rest: def.rest };
+    currentRun = run;
+    fig.setAttribute("data-state", "running");
+    var beats = def.beats || [];
+    var i;
+
+    if (motionOff()) {
+      def.resetDom(run);
+      if (def.afterInstant) def.afterInstant(run);
+      if (beats.length) def.statusEl.textContent = beats[0].label;
+      var stepMs = 220;
+      for (i = 1; i < beats.length; i++) {
+        (function (idx) {
+          run.timers.push(setTimeout(function () {
+            if (!run.ended) def.statusEl.textContent = beats[idx].label;
+          }, idx * stepMs));
+        })(i);
+      }
+      run.timers.push(setTimeout(function () {
+        if (run.ended) return;
+        def.statusEl.textContent = def.finalLabel;
+        fig.setAttribute("data-state", "done");
+        run.ended = true;
+      }, beats.length * stepMs + 100));
+      return;
+    }
+
+    def.prepare(run);
+    var total = run.total != null ? run.total : def.total;
+    if (beats.length) def.statusEl.textContent = beats[0].label;
+    for (i = 0; i < beats.length; i++) {
+      (function (beat) {
+        run.timers.push(setTimeout(function () {
+          if (run.ended) return;
+          if (beat.label) def.statusEl.textContent = beat.label;
+          if (beat.run) beat.run(run);
+        }, beat.t));
+      })(beats[i]);
+    }
+    run.timers.push(setTimeout(function () {
+      if (run.ended) return;
+      for (var k = 0; k < run.anims.length; k++) { try { run.anims[k].cancel(); } catch (e) { /* noop */ } }
+      run.anims.length = 0;
+      def.resetDom(run);
+      def.statusEl.textContent = def.finalLabel;
+      fig.setAttribute("data-state", "done");
+      run.ended = true;
+    }, total));
+  }
+
+  function bindScene(def) {
+    var fig = document.getElementById(def.fig);
+    if (!fig) return;
+    def.figEl = fig;
+    def.statusEl = fig.querySelector(".scene-status");
+    def.rest = def.statusEl.textContent;
+    if (!def.finalLabel) def.finalLabel = def.rest;
+    var play = fig.querySelector('[data-action="play"]');
+    var reset = fig.querySelector('[data-action="reset"]');
+    if (play) play.addEventListener("click", function () { playScene(def); });
+    if (reset) reset.addEventListener("click", function () {
+      if (currentRun && currentRun.def === def) { cancelRun(currentRun, true); currentRun = null; }
+      else {
+        if (def.resetDom) def.resetDom({ anims: [], rafs: [], timers: [], ended: true });
+        def.statusEl.textContent = def.rest;
+        fig.setAttribute("data-state", "idle");
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* S0: cover opening (once, never repeats)                             */
+  /* ------------------------------------------------------------------ */
+
+  var coverAnims = [];
+  function playCover() {
+    if (motionOff() || !document.querySelector || !Element.prototype.animate) return;
+    var i;
+    function add(el, from, to, dur, delay) {
+      if (!el) return;
+      var a = el.animate([from, to], { duration: dur, delay: delay, easing: EASE_OUT, fill: "both" });
+      coverAnims.push(a);
+    }
+    add(document.querySelector(".cover .kicker"), { opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0px)" }, 400, 0);
+    add(document.querySelector(".cover h1"), { opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "translateY(0px)" }, 520, 60);
+    add(document.querySelector(".cover-rail"), { opacity: 1, transform: "scaleX(0)" }, { opacity: 1, transform: "scaleX(1)" }, 600, 120);
+    add(document.querySelector(".cover .subtitle"), { opacity: 0, transform: "translateY(0px)" }, { opacity: 1, transform: "translateY(0px)" }, 360, 140);
+    add(document.querySelector(".cover .stamp"), { opacity: 0, transform: "rotate(-1deg) scale(0.97)" }, { opacity: 1, transform: "rotate(-1deg) scale(1)" }, 240, 220);
+    var cells = $$(".meta-grid > div");
+    for (i = 0; i < cells.length; i++) add(cells[i], { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 280, 260 + i * 45);
+    window.setTimeout(function () {
+      for (var j = 0; j < coverAnims.length; j++) { try { coverAnims[j].cancel(); } catch (e) { /* noop */ } }
+      coverAnims = [];
+    }, 1000);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* S1: pipeline rail                                                   */
+  /* ------------------------------------------------------------------ */
+
+  function s1Pos(rail, node) {
+    return {
+      x: node.offsetLeft + Math.round(node.offsetWidth / 2) - 8,
+      y: node.offsetTop - 4
+    };
+  }
+
+  var S1_DEF = {
+    fig: "scene-pipeline",
+    total: 4820,
+    finalLabel: "Complete · 4 match documents → 68 Bronze gzip artifacts → 175 player rows + 6,007 events → 78 standings rows + 2,106 xG season rows.",
+    prepare: function (run) {
+      var rail = $("rail");
+      var nodes = $$(".rail-node", rail);
+      var token = $("rail-pkt");
+      run.s1Nodes = nodes;
+      run.s1Positions = [];
+      var i, k;
+      for (i = 0; i < nodes.length; i++) {
+        nodes[i].className = "rail-node";
+        nodes[i].style.opacity = "0";
+        nodes[i].style.transform = "translateY(6px)";
+        run.s1Positions.push(s1Pos(rail, nodes[i]));
+        var chips = $$("[data-reveal]", nodes[i]);
+        for (k = 0; k < chips.length; k++) hideForPlay(chips[k], "translateY(4px)");
+      }
+      if (token) {
+        token.style.opacity = "0";
+        token.style.transform = "translate(" + run.s1Positions[0].x + "px," + run.s1Positions[0].y + "px)";
+      }
+      run.s1At = 0;
+    },
+    resetDom: function () {
+      var rail = $("rail");
+      if (!rail) return;
+      var nodes = $$(".rail-node", rail);
+      var chips = $$("[data-reveal]", rail);
+      var token = $("rail-pkt");
+      var i;
+      for (i = 0; i < nodes.length; i++) { nodes[i].className = "rail-node"; clearEl(nodes[i]); }
+      for (i = 0; i < chips.length; i++) clearEl(chips[i]);
+      if (token) { token.style.opacity = "0"; token.style.transform = ""; }
+    },
+    beats: []
+  };
+
+  (function buildS1Beats() {
+    function share(a, b) {
+      var out = {}, k;
+      for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = a[k];
+      for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) out[k] = b[k];
+      return out;
+    }
+    function travel(toIdx) {
+      return function (run) {
+        var token = $("rail-pkt");
+        if (!token) return;
+        var from = run.s1Positions[run.s1At];
+        var dest = run.s1Positions[toIdx];
+        var fromT = "translate(" + from.x + "px," + from.y + "px)";
+        var toT = "translate(" + dest.x + "px," + dest.y + "px)";
+        token.style.opacity = "1";
+        token.style.transform = toT;
+        anim(run, token, { opacity: 1, transform: fromT }, { opacity: 1, transform: toT }, 420, EASE_MOVE, 0);
+        run.s1At = toIdx;
+      };
+    }
+    function arrive(idx) {
+      return function (run) {
+        var nodes = run.s1Nodes;
+        var i, k;
+        for (i = 0; i < nodes.length; i++) {
+          nodes[i].classList.remove("is-active");
+          if (i < idx) nodes[i].classList.add("is-done");
+        }
+        nodes[idx].classList.add("is-active");
+        var chips = $$("[data-reveal]", nodes[idx]);
+        for (k = 0; k < chips.length; k++) {
+          animIn(run, chips[k], { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 200, k * 60, EASE_OUT);
+        }
+      };
+    }
+    var beats = [
+      { t: 0, label: "1/14 · Nodes enter: Source → Bronze → Parser → SQLite → DuckDB → Standings → xG season.", run: function (run) {
+        for (var i = 0; i < run.s1Nodes.length; i++) revealUp(run, run.s1Nodes[i], 280, i * 50, 6);
+      } },
+      { t: 360, label: "2/14 · Source: 4 captured match HTML documents (5,700,594 B), 1 GET each.", run: function (run) {
+        arrive(0)(run);
+        var token = $("rail-pkt");
+        if (token) {
+          var p = run.s1Positions[0];
+          token.style.transform = "translate(" + p.x + "px," + p.y + "px)";
+          token.style.opacity = "1";
+          anim(run, token, { opacity: 0, transform: "translate(" + p.x + "px," + p.y + "px)" }, { opacity: 1, transform: "translate(" + p.x + "px," + p.y + "px)" }, 120, EASE_OUT, 0);
+        }
+      } },
+      { t: 650, label: "3/14 · Bronze gzip: raw archive sealed, sha256 over the stored .gz bytes.", run: travel(1) },
+      { t: 1070, label: "4/14 · Bronze verified: EPL match.html.gz 138,090 B; 4 match files total 563,776 B.", run: arrive(1) },
+      { t: 1330, label: "5/14 · Parser: strict payload validation → rows or reject.", run: travel(2) },
+      { t: 1750, label: "6/14 · Parser output: 40 players + 1,514 events (EPL sample); 154 duplicates dropped across four matches.", run: arrive(2) },
+      { t: 2010, label: "7/14 · SQLite: durable job state and checkpoint state.", run: travel(3) },
+      { t: 2430, label: "8/14 · SQLite: 4 jobs parsed, 16 append-only job events.", run: arrive(3) },
+      { t: 2690, label: "9/14 · DuckDB marts: player_match_stats + match_events.", run: travel(4) },
+      { t: 3110, label: "10/14 · DuckDB: 175 player rows, 6,007 event rows, 1 source_event_id collision kept.", run: arrive(4) },
+      { t: 3370, label: "11/14 · Checkpoints: standings snapshots and the xG season sweep.", run: travel(5) },
+      { t: 3790, label: "12/14 · Standings: 4 snapshots, 78 rows (20 / 20 / 18 / 20), Overall only.", run: arrive(5) },
+      { t: 3900, label: "13/14 · xG season sweep: 60 checkpoints done, 2,106 season rows.", run: travel(6) },
+      { t: 4320, label: "14/14 · xG verified: team_season_stats 702 rows + player_season_stats 1,404 rows.", run: arrive(6) },
+      { t: 4500, label: "Complete: the record has reached every layer. Replayable offline from Bronze.", run: function (run) {
+        var nodes = run.s1Nodes;
+        for (var i = 0; i < nodes.length - 1; i++) nodes[i].classList.add("is-dim");
+        var token = $("rail-pkt");
+        if (token) token.style.opacity = "0";
+      } }
+    ];
+    S1_DEF.beats = beats;
+  })();
+
+  /* ------------------------------------------------------------------ */
+  /* S2: one-document fan-out                                            */
+  /* ------------------------------------------------------------------ */
+
+  var S2_DEF = {
+    fig: "scene-fanout",
+    total: 1760,
+    finalLabel: "Complete · 1 request → 8 tables + chalkboard · 0 feed calls · EPL sample: 40 players, 1,514 events, 138,090 B gzip.",
+    prepare: function (run) {
+      var fan = $("fan");
+      if (!fan) return;
+      hideForPlay(fan.querySelector('[data-anim="doc"]'), "translateY(6px)");
+      var rule = fan.querySelector('[data-anim="rule"]');
+      if (rule) { rule.style.opacity = "0"; rule.style.transform = "scaleX(0)"; }
+      $$('[data-anim="head"]', fan).forEach(function (el) { hideForPlay(el, "translateY(6px)"); });
+      $$('[data-anim="cell"]', fan).forEach(function (el) { hideForPlay(el, "translateY(6px)"); });
+      var band = fan.querySelector('[data-anim="band"]');
+      if (band) { band.style.opacity = "0"; band.style.transform = "scaleX(0.97)"; }
+      $$('[data-anim="chip"]', fan).forEach(function (el) { hideForPlay(el, "translateY(4px)"); });
+      hideForPlay(fan.querySelector('[data-anim="stamp"]'), "translateY(4px)");
+      run.s2Pending = true;
+    },
+    resetDom: function () {
+      var fan = $("fan");
+      if (!fan) return;
+      $$("[data-anim]", fan).forEach(clearEl);
+    },
+    beats: [
+      { t: 0, label: "1/5 · One match HTML document: EPL 1983703, Chelsea 0–2 Aston Villa (138,090 B gzip).", run: function (run) {
+        var fan = $("fan");
+        animIn(run, fan.querySelector('[data-anim="doc"]'), { opacity: 0, transform: "scale(0.97) translateY(0px)" }, { opacity: 1, transform: "scale(1) translateY(0px)" }, 200, 0, EASE_OUT);
+      } },
+      { t: 240, label: "2/5 · 4 Player Statistics tabs fan out: Summary, Offensive, Defensive, Passing.", run: function (run) {
+        var fan = $("fan");
+        var rule = fan.querySelector('[data-anim="rule"]');
+        animIn(run, rule, { opacity: 1, transform: "scaleX(0)" }, { opacity: 1, transform: "scaleX(1)" }, 280, 0, EASE_OUT);
+        var heads = $$('[data-anim="head"]', fan);
+        for (var i = 0; i < heads.length; i++) animIn(run, heads[i], { opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0px)" }, 240, i * 60, EASE_OUT);
+      } },
+      { t: 680, label: "3/5 · 8 team tables: 4 tabs × Home and Away, all from the same document.", run: function (run) {
+        var cells = $$('[data-anim="cell"]', $("fan"));
+        for (var i = 0; i < cells.length; i++) animIn(run, cells[i], { opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0px)" }, 220, i * 45, EASE_OUT);
+      } },
+      { t: 1230, label: "4/5 · Chalkboard: embedded 1,514-event stream with 0–100 coordinates, still 0 feed calls.", run: function (run) {
+        var fan = $("fan");
+        var band = fan.querySelector('[data-anim="band"]');
+        animIn(run, band, { opacity: 0, transform: "scaleX(0.97)" }, { opacity: 1, transform: "scaleX(1)" }, 240, 0, EASE_OUT);
+        var chips = $$('[data-anim="chip"]', fan);
+        for (var i = 0; i < chips.length; i++) animIn(run, chips[i], { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 180, 70 + i * 50, EASE_OUT);
+      } },
+      { t: 1500, label: "5/5 · Stamped: 1 request → 8 tables + chalkboard.", run: function (run) {
+        animIn(run, $("fan").querySelector('[data-anim="stamp"]'), { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 180, 0, EASE_OUT);
+      } }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* S3: request budget ledger                                           */
+  /* ------------------------------------------------------------------ */
+
+  function countTo(run, el, from, to, dur, mode) {
+    if (!el) return;
+    var start = null;
+    function frame(ts) {
+      if (run.ended) return;
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var eased = mode === "linear" ? p : 1 - Math.pow(1 - p, 3);
+      el.textContent = fmtInt(from + (to - from) * eased);
+      if (p < 1) run.rafs.push(requestAnimationFrame(frame));
+    }
+    el.textContent = fmtInt(from);
+    run.rafs.push(requestAnimationFrame(frame));
+  }
+
+  var S3_DEF = {
+    fig: "scene-budget",
+    total: 1900,
+    finalLabel: "Complete · 2,040 → 180 calls for 12 stages · 1,860 saved · 91.18% fewer · 11.33× lighter.",
+    prepare: function (run) {
+      var svg = $("s3-svg");
+      if (!svg) return;
+      $$("[data-s3]", svg).forEach(function (el) { hideForPlay(el, "translateY(4px)"); });
+      var before = $("s3-count-before");
+      var after = $("s3-count-after");
+      if (before) { before.style.opacity = "0"; before.textContent = "0"; }
+      if (after) { after.style.opacity = "0"; after.textContent = "2,040"; }
+      var barB = $("s3-bar-before");
+      var barA = $("s3-bar-after");
+      if (barB) barB.style.transform = "scaleX(0)";
+      if (barA) barA.style.transform = "scaleX(0)";
+      var foot = $("s3-footnote");
+      if (foot) hideForPlay(foot, "translateY(0px)");
+      run.s3LabelsShown = false;
+    },
+    resetDom: function () {
+      var svg = $("s3-svg");
+      if (!svg) return;
+      $$("[data-s3]", svg).forEach(clearEl);
+      var before = $("s3-count-before");
+      var after = $("s3-count-after");
+      if (before) { clearEl(before); before.textContent = "2,040"; }
+      if (after) { clearEl(after); after.textContent = "180"; }
+      var barB = $("s3-bar-before");
+      var barA = $("s3-bar-after");
+      if (barB) clearEl(barB);
+      if (barA) clearEl(barA);
+      var foot = $("s3-footnote");
+      if (foot) clearEl(foot);
+    },
+    beats: [
+      { t: 0, label: "1/6 · Before: 170 calls/stage × 12 stages. After: 15 calls/stage × 12 stages.", run: function (run) {
+        var before = document.querySelector('[data-s3="labels-before"]');
+        var after = document.querySelector('[data-s3="labels-after"]');
+        revealUp(run, before, 220, 0, 4);
+        revealUp(run, after, 220, 50, 4);
+      } },
+      { t: 240, label: "2/6 · Before bar grows: the full sweep spends 170 × 12 = 2,040 calls.", run: function (run) {
+        var before = $("s3-count-before");
+        if (before) before.style.opacity = "1";
+        var barB = $("s3-bar-before");
+        animIn(run, barB, { opacity: 1, transform: "scaleX(0)" }, { opacity: 1, transform: "scaleX(1)" }, 600, 0, EASE_OUT);
+        countTo(run, before, 0, 2040, 600, "linear");
+      } },
+      { t: 860, label: "3/6 · Before: 2,040 requests across 12 stages.", run: function (run) {
+        revealFade(run, document.querySelector('[data-s3="before-tick"]'), 180, 0);
+      } },
+      { t: 980, label: "4/6 · After bar grows: xG-only 15 × 12 = 180 calls (9 team xG + 6 player xG per stage).", run: function (run) {
+        var after = $("s3-count-after");
+        if (after) after.style.opacity = "1";
+        var barA = $("s3-bar-after");
+        animIn(run, barA, { opacity: 1, transform: "scaleX(0)" }, { opacity: 1, transform: "scaleX(1)" }, 560, 0, EASE_MOVE);
+        countTo(run, after, 2040, 180, 560, "easeOut");
+      } },
+      { t: 1540, run: function (run) {
+        revealFade(run, document.querySelector('[data-s3="ghost-label"]'), 180, 0);
+      } },
+      { t: 1580, label: "5/6 · Saved: −1,860 requests · 91.18% fewer · 11.33× lighter.", run: function (run) {
+        animIn(run, document.querySelector('[data-s3="delta"]'), { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 240, 0, EASE_OUT);
+      } },
+      { t: 1660, label: "6/6 · Exact arithmetic: 155 calls/stage removed × 12 = 1,860. Formula footnote shown.", run: function (run) {
+        revealFade(run, $("s3-footnote"), 180, 0);
+      } }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* S4: crash recovery timeline                                         */
+  /* ------------------------------------------------------------------ */
+
+  function s4CardClass(id, extra) {
+    var el = $(id);
+    if (el) el.setAttribute("class", "s4-card" + (extra ? " " + extra : ""));
+  }
+  function s4Text(id, text) { var el = $(id); if (el) el.textContent = text; }
+  function s4Count(id, value, on) {
+    var el = $(id);
+    if (!el) return;
+    var strong = el.querySelector("strong");
+    if (strong) strong.textContent = String(value);
+    el.classList.toggle("is-on", !!on);
+  }
+  function s4Token(run, x, y, dur) {
+    var token = $("s4-token");
+    if (!token) return;
+    var fromT = "translate(" + run.s4x + "px," + run.s4y + "px)";
+    var toT = "translate(" + x + "px," + y + "px)";
+    token.style.opacity = "1";
+    token.style.transform = toT;
+    run.s4x = x;
+    run.s4y = y;
+    anim(run, token, { opacity: 1, transform: fromT }, { opacity: 1, transform: toT }, dur, EASE_MOVE, 0);
+  }
+
+  var S4_DEF = {
+    fig: "scene-resume",
+    total: 3360,
+    finalLabel: "Complete · Done: 1 HTTP request total · replayable from Bronze · checkpoint counts {done: 60} · 1 raw read, 0 extra fetches.",
+    prepare: function (run) {
+      s4CardClass("s4-fetched", "");
+      s4CardClass("s4-parse", "");
+      s4CardClass("s4-done", "");
+      s4CardClass("s4-raw", "");
+      ["s4-fetched", "s4-parse", "s4-done", "s4-raw"].forEach(function (id) {
+        var el = $(id);
+        if (el) { el.style.opacity = "0"; el.style.transform = "translateY(6px)"; }
+      });
+      s4Text("s4-pill-fetched", "awaiting fetch");
+      s4Text("s4-sub-fetched", "checkpoint pending");
+      s4Text("s4-pill-parse", "awaiting raw");
+      s4Text("s4-sub-parse", "no rows written");
+      s4Text("s4-pill-done", "pending → done");
+      s4Text("s4-sub-done", "waiting for parse");
+      var token = $("s4-token");
+      if (token) { token.style.opacity = "0"; token.style.transform = "translate(105px,78px)"; }
+      run.s4x = 105;
+      run.s4y = 78;
+      ["s4-raw-check", "s4-net-chip", "s4-ledger"].forEach(function (id) { hideForPlay($(id), "translateY(4px)"); });
+      var fin = $("s4-final");
+      if (fin) { fin.style.opacity = "0"; fin.style.transform = "translateY(4px)"; fin.textContent = "Resuming…"; }
+      s4Count("s4-c-pending", 1, true);
+      s4Count("s4-c-fetched", 0, false);
+      s4Count("s4-c-done", 59, false);
+    },
+    resetDom: function () {
+      s4CardClass("s4-fetched", "");
+      s4CardClass("s4-parse", "is-good");
+      s4CardClass("s4-done", "is-good");
+      s4CardClass("s4-raw", "is-raw-on");
+      ["s4-fetched", "s4-parse", "s4-done", "s4-raw"].forEach(function (id) { clearEl($(id)); });
+      s4Text("s4-pill-fetched", "fetched · raw sealed");
+      s4Text("s4-sub-fetched", "1 HTTP request · raw written");
+      s4Text("s4-pill-parse", "parsed · attempt 2");
+      s4Text("s4-sub-parse", "20 rows parsed · raw re-read");
+      s4Text("s4-pill-done", "done · 60 of 60");
+      s4Text("s4-sub-done", "rows_parsed 20 · 2026-12-22");
+      var token = $("s4-token");
+      if (token) { token.style.opacity = "0"; token.style.transform = "translate(105px,78px)"; }
+      ["s4-raw-check", "s4-net-chip", "s4-ledger"].forEach(function (id) { clearEl($(id)); });
+      var fin = $("s4-final");
+      if (fin) { clearEl(fin); fin.textContent = "Done · 1 HTTP request total · replayable from Bronze"; }
+      s4Count("s4-c-pending", 0, false);
+      s4Count("s4-c-fetched", 0, false);
+      s4Count("s4-c-done", 60, true);
+    },
+    beats: [
+      { t: 0, label: "1/9 · Cards enter: Fetched → Parse → Done, plus the Bronze raw gzip archive.", run: function (run) {
+        var cards = ["s4-fetched", "s4-parse", "s4-done", "s4-raw"];
+        for (var i = 0; i < cards.length; i++) revealUp(run, $(cards[i]), 260, i * 50, 6);
+        revealFade(run, $("s4-ledger"), 200, 0);
+      } },
+      { t: 520, label: "2/9 · Checkpoint fetched: raw gzip sealed in Bronze · 1 HTTP request.", run: function (run) {
+        s4Text("s4-pill-fetched", "fetched · raw sealed");
+        s4Text("s4-sub-fetched", "1 HTTP request · raw written");
+        s4Count("s4-c-pending", 0, false);
+        s4Count("s4-c-fetched", 1, true);
+        s4Count("s4-c-done", 59, false);
+        var token = $("s4-token");
+        if (token) {
+          token.style.transform = "translate(105px,78px)";
+          anim(run, token, { opacity: 0, transform: "translate(105px,78px)" }, { opacity: 1, transform: "translate(105px,78px)" }, 120, EASE_OUT, 0);
+          token.style.opacity = "1";
+        }
+      } },
+      { t: 580, run: function (run) { s4Token(run, 374, 78, 420); } },
+      { t: 1000, label: "3/9 · Parse attempt 1 fails: checkpoint stays fetched, rows not committed.", run: function (run) {
+        s4CardClass("s4-parse", "is-bad");
+        s4Text("s4-pill-parse", "parse failed · attempt 1");
+        s4Text("s4-sub-parse", "rows not committed");
+      } },
+      { t: 1360, label: "4/9 · Resume reads the sealed raw gzip from Bronze: 1 raw read, 0 network.", run: function (run) {
+        s4Token(run, 135, 78, 220);
+      } },
+      { t: 1580, run: function (run) { s4Token(run, 135, 180, 220); } },
+      { t: 1800, label: "5/9 · Bronze raw verified: sha256 matches · raw intact · network untouched.", run: function (run) {
+        s4CardClass("s4-raw", "is-raw-on");
+        revealFade(run, $("s4-raw-check"), 180, 0);
+      } },
+      { t: 1820, run: function (run) { revealFade(run, $("s4-net-chip"), 180, 0); } },
+      { t: 2020, label: "6/9 · Parse attempt 2 re-reads the same raw gzip: 0 extra fetch calls.", run: function (run) {
+        s4Token(run, 135, 78, 220);
+      } },
+      { t: 2240, run: function (run) { s4Token(run, 374, 78, 220); } },
+      { t: 2440, label: "7/9 · Parse succeeds on attempt 2: 20 rows parsed · checkpoint done · counts {done: 60}.", run: function (run) {
+        s4CardClass("s4-parse", "is-good");
+        s4Text("s4-pill-parse", "parsed · attempt 2");
+        s4Text("s4-sub-parse", "20 rows parsed · raw re-read");
+        s4Count("s4-c-pending", 0, false);
+        s4Count("s4-c-fetched", 0, false);
+        s4Count("s4-c-done", 60, true);
+      } },
+      { t: 2680, label: "8/9 · Moving to Done: 1 HTTP request total.", run: function (run) { s4Token(run, 640, 78, 400); } },
+      { t: 3080, label: "9/9 · Done fills: done · 60 of 60 · rows_parsed 20 for 2026-12-22.", run: function (run) {
+        s4CardClass("s4-done", "is-good");
+        s4Text("s4-pill-done", "done · 60 of 60");
+        s4Text("s4-sub-done", "rows_parsed 20 · 2026-12-22");
+        var token = $("s4-token");
+        if (token) token.style.opacity = "0";
+      } },
+      { t: 3120, label: "Done · 1 HTTP request total · replayable from Bronze.", run: function (run) {
+        var fin = $("s4-final");
+        if (fin) { fin.textContent = "Done · 1 HTTP request total · replayable from Bronze"; revealUp(run, fin, 200, 0, 4); }
+      } }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* S5: checkpoint key partitioning                                     */
+  /* ------------------------------------------------------------------ */
+
+  var S5_DEF = {
+    fig: "scene-keys",
+    total: 1680,
+    finalLabel: "Complete · 8-part checkpoint key split · three example units · Arsenal Overall isolated: 16.22 / 15.043 / 10.401.",
+    prepare: function (run) {
+      var wrap = $("key-chips");
+      var chips = $$(".kchip", wrap);
+      var i;
+      for (i = 0; i < chips.length; i++) {
+        var dx = chips[i].offsetLeft;
+        var dy = chips[i].offsetTop;
+        chips[i].setAttribute("data-dx", String(dx));
+        chips[i].setAttribute("data-dy", String(dy));
+        chips[i].style.opacity = "0";
+        chips[i].style.transform = "translate(" + (-dx) + "px," + (-dy) + "px)";
+      }
+      $$("#key-rows .key-row").forEach(function (row) { hideForPlay(row, "translateY(6px)"); });
+      hideForPlay(document.querySelector('.pk-cards[data-anim="pk"]'), "translateY(6px)");
+      hideForPlay(document.querySelector('[data-anim="xstates-label"]'), "translateY(4px)");
+      $$('#xstates [data-anim="xstate"]').forEach(function (el) { hideForPlay(el, "translateY(6px)"); });
+      hideForPlay(document.querySelector('.rule-badge[data-anim="badge"]'), "translateY(4px)");
+    },
+    resetDom: function () {
+      $$(".kchip").forEach(clearEl);
+      $$("#key-rows .key-row").forEach(clearEl);
+      $$('.pk-cards, [data-anim="xstates-label"], #xstates [data-anim="xstate"], .rule-badge').forEach(clearEl);
+      $$(".kchip").forEach(function (c) { c.removeAttribute("data-dx"); c.removeAttribute("data-dy"); });
+    },
+    beats: [
+      { t: 0, label: "1/5 · One 8-part checkpoint key: 2026-12-22 · team · 25544 · xg-teamstats · summary · Overall · per_game · against=0&incPens=1.", run: function (run) {
+        var joined = document.querySelector(".key-joined");
+        if (joined && run.s5Join !== false) { animIn(run, joined, { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 200, 0, EASE_OUT); }
+      } },
+      { t: 200, label: "2/5 · Split into 8 parts: sweep_date, entity_scope, stage, category, subcategory, field, accumulation, filter_key.", run: function (run) {
+        var chips = $$("#key-chips .kchip");
+        for (var i = 0; i < chips.length; i++) {
+          var dx = Number(chips[i].getAttribute("data-dx") || 0);
+          var dy = Number(chips[i].getAttribute("data-dy") || 0);
+          var fromT = "translate(" + (-dx) + "px," + (-dy) + "px)";
+          animIn(run, chips[i], { opacity: 0, transform: fromT }, { opacity: 1, transform: "translate(0px,0px)" }, 450, i * 50, EASE_MOVE);
+        }
+      } },
+      { t: 880, label: "3/5 · Example units: crash target team 25544 all_for; player 25544 all (60 rows); team 25662 all_for.", run: function (run) {
+        var rows = $$("#key-rows .key-row");
+        for (var i = 0; i < rows.length; i++) revealUp(run, rows[i], 240, i * 70, 6);
+      } },
+      { t: 1160, label: "4/5 · Season stats: filter_key + snapshot_date live in the primary key alongside the entity id.", run: function (run) {
+        revealUp(run, document.querySelector('.pk-cards[data-anim="pk"]'), 220, 0, 6);
+        revealFade(run, document.querySelector('[data-anim="xstates-label"]'), 180, 20);
+        var xs = $$('#xstates [data-anim="xstate"]');
+        for (var i = 0; i < xs.length; i++) revealUp(run, xs[i], 240, 60 + i * 60, 6);
+      } },
+      { t: 1440, label: "5/5 · Arsenal Overall: all_for 16.22 · exclude_penalties_for 15.043 · against 10.401 — three rows, no overwrite.", run: function (run) {
+        revealUp(run, document.querySelector('.rule-badge[data-anim="badge"]'), 180, 0, 4);
+      } }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* S6: chalkboard scatter and timeline                                 */
+  /* ------------------------------------------------------------------ */
+
+  var S6_EVENTS = [{"id":"e1","min":8,"cat":"goal","cats":["goal"],"type":"Goal","detail":"goal","side":"A","match":"EPL","player":"Alysson","plot":true,"og":false},{"id":"e2","min":36,"cat":"goal","cats":["goal"],"type":"Goal","detail":"goal","side":"A","match":"EPL","player":"Alysson","plot":true,"og":false},{"id":"e3","min":57,"cat":"card","cats":["card"],"type":"Card","detail":"second-yellow red","side":"A","match":"EPL","player":"João Gomes","plot":false,"og":false},{"id":"e4","min":64,"cat":"sub","cats":["sub"],"type":"SubstitutionOff","detail":"sub off","side":"H","match":"EPL","player":"Malo Gusto","plot":false,"og":false},{"id":"e5","min":64,"cat":"sub","cats":["sub"],"type":"SubstitutionOn","detail":"sub on","side":"H","match":"EPL","player":"Cole Palmer","plot":false,"og":false},{"id":"e6","min":78,"cat":"other","cats":["other","collision"],"type":"Aerial","detail":"Aerial · unsuccessful","side":"A","match":"EPL","player":"player #426050","plot":true,"og":false},{"id":"e7","min":41,"cat":"other","cats":["other","collision"],"type":"OffsideGiven","detail":"OffsideGiven · unsuccessful","side":"H","match":"EPL","player":"player #39308","plot":true,"og":false},{"id":"e8","min":93,"cat":"goal","cats":["goal"],"type":"Goal","detail":"own goal","side":"A","match":"Serie A","player":"Emanuele Valeri","plot":true,"og":true},{"id":"e9","min":95,"cat":"card","cats":["card"],"type":"Card","detail":"yellow card","side":"H","match":"Bundesliga","player":"Tim Boss","plot":false,"og":false},{"id":"e10","min":92,"cat":"goal","cats":["goal"],"type":"Goal","detail":"goal","side":"H","match":"LaLiga","player":"Marc Scuri","plot":true,"og":false}];
+  var s6 = { minute: 95, filter: "all", trackW: 600 };
+
+  function s6CancelElAnims(el) {
+    if (!el || !el.getAnimations) return;
+    var list = el.getAnimations();
+    for (var i = 0; i < list.length; i++) { try { list[i].cancel(); } catch (e) { /* noop */ } }
+  }
+
+  function s6StopAllAnims() {
+    var fig = $("scene-scatter");
+    if (!fig) return;
+    var els = $$(".s6-dot, .s6-ping, .s6-mark, .s6-evlabel", fig);
+    for (var i = 0; i < els.length; i++) s6CancelElAnims(els[i]);
+  }
+
+  function s6SetDot(run, ev, visible, animate) {
+    if (!ev.plot) return;
+    var dot = $("s6-dot-" + ev.id);
+    if (!dot) return;
+    var prev = dot.getAttribute("data-vis") === "1";
+    var fresh = !dot.hasAttribute("data-vis");
+    if (fresh || prev !== visible) {
+      dot.setAttribute("data-vis", visible ? "1" : "0");
+      s6CancelElAnims(dot);
+      if (visible) {
+        if (animate && !motionOff() && dot.animate) {
+          dot.style.opacity = "1";
+          dot.style.transform = "scale(1)";
+          anim(run, dot, { opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "scale(1)" }, 160, EASE_OUT, 0);
+        } else {
+          dot.style.opacity = "1";
+          dot.style.transform = "scale(1)";
+        }
+      } else {
+        dot.style.opacity = "0";
+        dot.style.transform = "scale(1)";
+      }
+    }
+    var label = document.querySelector('.s6-evlabel[data-ev="' + ev.id + '"]');
+    if (label) label.style.opacity = visible ? "1" : "0";
+    var ping = $("s6-ping-" + ev.id);
+    if (ping) {
+      if (visible && animate && !prev && ev.cat === "goal" && !motionOff()) {
+        s6CancelElAnims(ping);
+        var pa = ping.animate([{ opacity: 0.55, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.9)" }], { duration: 520, easing: EASE_OUT, fill: "none" });
+        if (run && run.anims) run.anims.push(pa);
+      }
+      if (!visible) { s6CancelElAnims(ping); ping.style.opacity = "0"; }
+    }
+  }
+
+  function s6SetMark(run, ev, visible, animate) {
+    var mark = document.querySelector('.s6-mark[data-ev="' + ev.id + '"]');
+    if (!mark) return;
+    var prev = mark.getAttribute("data-vis") === "1";
+    var fresh = !mark.hasAttribute("data-vis");
+    if (!fresh && prev === visible) return;
+    mark.setAttribute("data-vis", visible ? "1" : "0");
+    s6CancelElAnims(mark);
+    if (visible) {
+      if (animate && !motionOff() && mark.animate) {
+        mark.style.opacity = "1";
+        anim(run, mark, { opacity: 0, transform: "translateY(0px)" }, { opacity: 1, transform: "translateY(0px)" }, 180, EASE_OUT, 0);
+      } else {
+        mark.style.opacity = "1";
+      }
+    } else {
+      mark.style.opacity = "0";
+    }
+  }
+
+  function s6Update(m, animate, run) {
+    m = Math.max(0, Math.min(95, Math.round(m)));
+    s6.minute = m;
+    var slider = $("s6-minute");
+    if (slider) slider.value = String(m);
+    var cursor = $("s6-cursor");
+    if (cursor) cursor.style.transform = "translateX(" + ((m / 95) * s6.trackW).toFixed(2) + "px)";
+    var visibleCount = 0, totalCount = 0, goals = 0, og = 0, cards = 0, subs = 0, other = 0;
+    for (var i = 0; i < S6_EVENTS.length; i++) {
+      var ev = S6_EVENTS[i];
+      var allowed = s6.filter === "all" || ev.cats.indexOf(s6.filter) !== -1;
+      var vis = allowed && ev.min <= m;
+      if (allowed) totalCount++;
+      if (vis) {
+        visibleCount++;
+        if (ev.cat === "goal") { goals++; if (ev.og) og++; }
+        else if (ev.cat === "card") cards++;
+        else if (ev.cat === "sub") subs++;
+        else other++;
+      }
+      if (ev.plot) s6SetDot(run, ev, vis, animate);
+      s6SetMark(run, ev, vis, animate);
+    }
+    var readout = $("s6-readout");
+    if (readout) {
+      readout.textContent = "Minute " + m + "′ · " + visibleCount + " of " + totalCount + " sampled events visible · " +
+        goals + " goal" + (goals === 1 ? "" : "s") + (og ? " (" + og + " own goal)" : "") + " · " +
+        cards + " card" + (cards === 1 ? "" : "s") + " · " +
+        subs + " substitution" + (subs === 1 ? "" : "s") + " · " + other + " other";
+    }
+  }
+
+  function s6AbortRun() {
+    if (currentRun && currentRun.def === S6_DEF && !currentRun.ended) {
+      var r = currentRun;
+      currentRun = null;
+      cancelRun(r, true);
+    }
+  }
+
+  var S6_DEF = {
+    fig: "scene-scatter",
+    total: 3380,
+    finalLabel: "Complete · minute 95′ · 10 of 10 sampled events visible · 4 goals (1 own goal) · 2 cards · 2 substitutions · 2 other.",
+    beats: [
+      { t: 0, label: "Play started · sweeping minutes 0′ → 95′ …" }
+    ],
+    resetDom: function () {
+      s6StopAllAnims();
+      for (var i = 0; i < S6_EVENTS.length; i++) {
+        var ev = S6_EVENTS[i];
+        if (ev.plot) {
+          var dot = $("s6-dot-" + ev.id);
+          if (dot) { dot.removeAttribute("data-vis"); dot.style.opacity = ""; dot.style.transform = ""; }
+          var ping = $("s6-ping-" + ev.id);
+          if (ping) ping.style.opacity = "";
+          var lab = document.querySelector('.s6-evlabel[data-ev="' + ev.id + '"]');
+          if (lab) lab.style.opacity = "";
+        }
+        var mark = document.querySelector('.s6-mark[data-ev="' + ev.id + '"]');
+        if (mark) { mark.removeAttribute("data-vis"); mark.style.opacity = ""; }
+      }
+      s6Update(95, false, null);
+    },
+    prepare: function (run) {
+      s6StopAllAnims();
+      var from = s6.minute >= 95 ? 0 : s6.minute;
+      run.s6From = from;
+      run.s6Dur = 3200 * (95 - from) / 95;
+      if (run.s6Dur < 1) run.s6Dur = 1;
+      run.total = Math.round(run.s6Dur + 160);
+      s6Update(from, false, null);
+      run.s6Last = from;
+      var start = null;
+      function step(ts) {
+        if (run.ended) return;
+        if (start === null) start = ts;
+        var p = Math.min(1, (ts - start) / run.s6Dur);
+        var m = Math.floor(from + (95 - from) * p);
+        if (m >= 95) m = 95;
+        if (m !== run.s6Last) {
+          run.s6Last = m;
+          s6Update(m, true, run);
+        }
+        if (p < 1) run.rafs.push(requestAnimationFrame(step));
+      }
+      run.rafs.push(requestAnimationFrame(step));
+    },
+    afterInstant: function () { s6Update(95, false, null); }
+  };
+
+  function initS6() {
+    var fig = $("scene-scatter");
+    if (!fig) return;
+    var track = $("s6-track");
+    var slider = $("s6-minute");
+    s6.trackW = track && track.clientWidth ? track.clientWidth : 600;
+    function onScrub() {
+      if (!slider) return;
+      var v = Number(slider.value);
+      s6AbortRun();
+      s6Update(v, false, null);
+    }
+    if (slider) {
+      slider.addEventListener("input", onScrub);
+      slider.addEventListener("change", onScrub);
+      slider.addEventListener("keydown", function (ev) {
+        if (ev.shiftKey && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")) {
+          ev.preventDefault();
+          var base = s6.minute;
+          s6AbortRun();
+          s6Update(base + (ev.key === "ArrowRight" ? 5 : -5), false, null);
+        }
+      });
+    }
+    var chips = $$(".fchip", fig);
+    for (var i = 0; i < chips.length; i++) {
+      (function (chip) {
+        chip.addEventListener("click", function () {
+          var keepMinute = s6.minute;
+          s6AbortRun();
+          s6.filter = chip.getAttribute("data-filter") || "all";
+          for (var j = 0; j < chips.length; j++) chips[j].setAttribute("aria-pressed", chips[j] === chip ? "true" : "false");
+          s6Update(keepMinute, false, null);
+        });
+      })(chips[i]);
+    }
+    window.addEventListener("resize", function () {
+      if (track) s6.trackW = track.clientWidth || 600;
+      var c = $("s6-cursor");
+      if (c) c.style.transform = "translateX(" + ((s6.minute / 95) * s6.trackW).toFixed(2) + "px)";
+    });
+    s6Update(95, false, null);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* S7: trace explorer                                                  */
+  /* ------------------------------------------------------------------ */
+
+  var EXPLORER = {"datasets":[{"id":"players","label":"Players","caption":"player_match_stats · 14 sample rows of 175 across 4 matches (one row per notable case)","note":"Trace holds 175 player_match_stats rows (starters 88 · appeared 126 · unused bench 49).","cols":[["Player",false],["League",false],["Pos",false],["Side",false],["Min",true],["G",true],["A",true],["Y",true],["R",true],["Sh",true],["Pass",true],["Pass%",true],["Rating",true],["Note",false]],"rows":[["Alysson","Premier League","AMR","Away","75","2","0","1","0","3","3","66.67","8.08","2 goals · off 75′"],["Johan Manzambi","Premier League","AML","Away","80","0","2","0","0","1","12","66.67","8.04","2 assists · off 80′"],["João Gomes","Premier League","DMC","Away","57","0","0","1","1","0","19","78.95","5.73","2nd-yellow red · 57′"],["Cole Palmer","Premier League","Sub","Home","26","0","0","0","0","3","27","88.89","6.36","sub on 64′ · 26′"],["Emiliano Martínez","Premier League","GK","Home","90","0","0","0","0","0","29","93.10","5.93","full 90′ · GK"],["Jordan Henderson","Premier League","Sub","Home","0","0","0","0","0","0","0","—","—","unused bench · 0′"],["Giorgi Kochorashvili","LaLiga","Sub","Home","15","1","1","0","0","1","9","66.67","7.50","sub on 75′ · 1G 1A"],["Marc Scuri","LaLiga","Sub","Home","3","1","0","0","0","1","1","100.00","7.07","sub on 87′ · 92′ goal"],["Rubén Vargas","LaLiga","AMR","Home","75","1","0","0","0","5","23","69.57","7.69","starter off 75′ · 1G"],["Albert Grønbæk","Bundesliga","FW","Away","74","1","0","0","0","1","16","75.00","7.24","off 74′ · 1G"],["Tim Boss","Bundesliga","Sub","Home","0","0","0","1","0","0","0","—","—","unused bench · 0′ · yellow"],["Emanuele Valeri","Serie A","DML","Away","90","1","0","0","0","1","15","66.67","5.29","1G · 93′ OG not credited"],["Benja Domínguez","Serie A","Sub","Home","11","1","0","1","0","1","7","85.71","7.29","sub on 79′ · 1G"],["Kieron Bowie","Serie A","Sub","Home","4","0","1","0","0","0","1","100.00","6.89","sub on 86′ · 1A"]],"f":[["Premier League"],["Premier League"],["Premier League"],["Premier League"],["Premier League"],["Premier League"],["LaLiga"],["LaLiga"],["LaLiga"],["Bundesliga"],["Bundesliga"],["Serie A"],["Serie A"],["Serie A"]],"cls":["","","is-red","","","is-bench","","","","","is-bench","","",""],"filterLabel":"League","filterOpts":[["","All leagues"],["Premier League","Premier League"],["LaLiga","LaLiga"],["Bundesliga","Bundesliga"],["Serie A","Serie A"]]},{"id":"events","label":"Events","caption":"match_events · 10 sample rows of 6,007 across 4 matches · composite key (whoscored_match_id, source_event_id, source_event_seq)","note":"Rows 6–7 share source_event_id 3011955239 with seq 493 and 11388: the composite key keeps both. Incident duplicates dropped: 154.","cols":[["Min (exp)",true],["Match",false],["Type",false],["Detail",false],["Side",false],["Player",false],["x",true],["y",true],["source_event_id",true],["source_event_seq",true],["Key tag",false]],"rows":[["8 (8)","EPL","Goal","goal","A","Alysson","97.4","42.1","3011934023","77",""],["36 (36)","EPL","Goal","goal","A","Alysson","90.7","51.8","3011942707","276",""],["54 (57)","EPL","Card","second-yellow red","A","João Gomes","0.0","0.0","3011951359","423",""],["61 (64)","EPL","SubstitutionOff","sub off","H","Malo Gusto","0.0","0.0","3011952675","618",""],["61 (64)","EPL","SubstitutionOn","sub on","H","Cole Palmer","0.0","0.0","3011952677","619",""],["75 (78)","EPL","Aerial","Aerial · unsuccessful","A","player #426050","68.5","44.5","3011955239","493","collision"],["41 (41)","EPL","OffsideGiven","OffsideGiven · unsuccessful","H","player #39308","74.8","55.6","3011955239","11388","collision"],["90 (93)","Serie A","Goal","own goal","A","Emanuele Valeri","7.1","50.6","3010921503","714",""],["94 (95)","Bundesliga","Card","yellow card","H","Tim Boss","0.0","0.0","3010980235","911",""],["89 (92)","LaLiga","Goal","goal","H","Marc Scuri","86.6","45.5","3010815887","806",""]],"f":[["goal"],["goal"],["card"],["sub"],["sub"],["other","collision"],["other","collision"],["goal"],["card"],["goal"]],"cls":["","","","","","is-collision","is-collision","","",""],"filterLabel":"Category","filterOpts":[["","All categories"],["goal","Goals"],["card","Cards"],["sub","Substitutions"],["collision","Collision pair"],["other","Other"]]},{"id":"standings","label":"Standings","caption":"standings_snapshots · 12 sample rows (top 3 per league) of 78 · snapshot_date 2026-12-22 · Overall only","note":"Row counts: Premier League 20 · LaLiga 20 · Bundesliga 18 · Serie A 20 = 78. Parsed from standings-<stage>-grid.","cols":[["League",false],["Rank",true],["Team",false],["P",true],["W",true],["D",true],["L",true],["GF",true],["GA",true],["GD",true],["Pts",true],["Form",false]],"rows":[["Premier League","1","Arsenal","16","11","4","1","28","14","+14","37","d d d d w w"],["Premier League","2","Manchester City","16","9","4","3","32","21","+11","31","d d w d d w"],["Premier League","3","Brighton","16","9","3","4","32","11","+21","30","l l d d w w"],["LaLiga","1","Barcelona","18","17","0","1","71","18","+53","51","w w w w w w"],["LaLiga","2","Real Madrid","18","14","1","3","47","14","+33","43","w l w d w w"],["LaLiga","3","Atletico Madrid","18","12","2","4","39","22","+17","38","w w l l d w"],["Bundesliga","1","Bayer Leverkusen","14","10","1","3","36","20","+16","31","w w w w w w"],["Bundesliga","2","Freiburg","14","9","3","2","30","15","+15","30","w w d d w w"],["Bundesliga","3","Borussia Dortmund","14","9","3","2","23","13","+10","30","w w l w w l"],["Serie A","1","Lazio","16","13","3","0","40","15","+25","42","d w w d w w"],["Serie A","2","Inter","16","11","4","1","48","25","+23","37","w d w d d w"],["Serie A","3","AC Milan","16","10","5","1","32","16","+16","35","w w w w d d"]],"f":[["Premier League"],["Premier League"],["Premier League"],["LaLiga"],["LaLiga"],["LaLiga"],["Bundesliga"],["Bundesliga"],["Bundesliga"],["Serie A"],["Serie A"],["Serie A"]],"cls":["","","","","","","","","","","",""],"filterLabel":"League","filterOpts":[["","All leagues"],["Premier League","Premier League"],["LaLiga","LaLiga"],["Bundesliga","Bundesliga"],["Serie A","Serie A"]]},{"id":"team_xg","label":"Team xG","caption":"team_season_stats · Arsenal (team 13), stage 25544, Overall · three named states kept isolated by filter_key","note":"Synthetic xG payloads (no live network). Same snapshot_date + stage + field + team; different filter_key → three xG values: 16.22 / 15.043 / 10.401.","cols":[["Team",false],["Stage",true],["Field",false],["State",false],["filter_key",false],["MP",true],["xG",true],["xG/match",true],["raw_sha256",false]],"rows":[["Arsenal","25544","Overall","against","against=1&incPens=0","16","10.401","0.6501","ebae4ce1ba67…"],["Arsenal","25544","Overall","all_for","against=0&incPens=1","16","16.22","1.0137","09c2884d4c5a…"],["Arsenal","25544","Overall","exclude_penalties_for","against=0&incPens=0","16","15.043","0.9402","2e176e78f342…"]],"f":[["against"],["all_for"],["exclude_penalties_for"]],"cls":["","",""],"filterLabel":"State","filterOpts":[["","All states"],["all_for","all_for"],["exclude_penalties_for","exclude_penalties_for"],["against","against"]]},{"id":"player_xg","label":"Player xG","caption":"player_season_stats · 6 sample rows of 1,404 · synthetic Arsenal mock players × 2 named states","note":"Synthetic xG payloads. PK (snapshot_date, stage_id, field, filter_key, whoscored_player_id) keeps 'all' and 'exclude_penalties' side by side.","cols":[["Player",false],["Team",false],["Pos",false],["State",false],["filter_key",false],["MP",true],["Min",true],["xG",true],["xG/90",true],["raw_sha256",false]],"rows":[["Arsenal Mock Player 1","Arsenal","DF","all","against=0&incPens=1","18","1181","3.709","0.2827","74afb18c6a7a…"],["Arsenal Mock Player 1","Arsenal","DF","exclude_penalties","against=0&incPens=0","18","1181","3.45","0.2629","5aba8448e3f3…"],["Arsenal Mock Player 2","Arsenal","MF","all","against=0&incPens=1","9","711","2.912","0.3686","74afb18c6a7a…"],["Arsenal Mock Player 2","Arsenal","MF","exclude_penalties","against=0&incPens=0","9","711","2.844","0.36","5aba8448e3f3…"],["Arsenal Mock Player 3","Arsenal","FW","all","against=0&incPens=1","10","754","0.805","0.0961","74afb18c6a7a…"],["Arsenal Mock Player 3","Arsenal","FW","exclude_penalties","against=0&incPens=0","10","754","0.515","0.0615","5aba8448e3f3…"]],"f":[["all"],["exclude_penalties"],["all"],["exclude_penalties"],["all"],["exclude_penalties"]],"cls":["","","","","",""],"filterLabel":"State","filterOpts":[["","All states"],["all","all"],["exclude_penalties","exclude_penalties"]]},{"id":"checkpoints","label":"Checkpoints","caption":"stats_checkpoints · 8 representative rows of 60 · highlighted row 1 is the injected crash target (fetched → parsed on attempt 2)","note":"8-part key: sweep_date, entity_scope, stage_id, category, subcategory, field, accumulation, filter_key. Final counts: done 60.","cols":[["Scope",false],["Stage",true],["Category / subcategory",false],["Field",false],["Acc.",false],["filter_key",false],["State",false],["Status",false],["Fetch",true],["Parse",true],["Rows",true]],"rows":[["team","25544","xg-teamstats / summary","Overall","per_game","against=0&incPens=1","all_for","done","1","2","20"],["team","25544","xg-teamstats / summary","Overall","per_game","against=0&incPens=0","exclude_penalties_for","done","1","1","20"],["team","25544","xg-teamstats / summary","Overall","per_game","against=1&incPens=0","against","done","1","1","20"],["player","25544","xg-stats / summary","Overall","per_game","against=0&incPens=1","all","done","1","1","60"],["player","25544","xg-stats / summary","Overall","per_game","against=0&incPens=0","exclude_penalties","done","1","1","60"],["team","25662","xg-teamstats / summary","Overall","per_game","against=0&incPens=1","all_for","done","1","1","20"],["team","25666","xg-teamstats / summary","Overall","per_game","against=0&incPens=1","all_for","done","1","1","18"],["team","25518","xg-teamstats / summary","Overall","per_game","against=0&incPens=1","all_for","done","1","1","20"]],"f":[["team"],["team"],["team"],["player"],["player"],["team"],["team"],["team"]],"cls":["is-target","","","","","","",""],"filterLabel":"Scope","filterOpts":[["","All scopes"],["team","team"],["player","player"]]},{"id":"plan","label":"Plan","caption":"xG sweep request plan & actual mock calls · 4 stages simulated at 15 calls/stage = 60; 12-stage plan = 180 vs old 2,040","note":"Old full sweep: 170 calls/stage (86 team + 84 player) × 12 = 2,040. New xG-only: 15/stage × 12 = 180 (91.18% fewer, 11.33× fewer).","cols":[["Scope",false],["Team xG",true],["Player xG",true],["Calls/stage",true],["Stages",true],["Planned",true],["Feed calls",true],["Checkpoints done",true]],"rows":[["Stage 25544 · Premier League","9","6","15","1","15","15","15"],["Stage 25662 · LaLiga","9","6","15","1","15","15","15"],["Stage 25666 · Bundesliga","9","6","15","1","15","15","15"],["Stage 25518 · Serie A","9","6","15","1","15","15","15"],["Total · 4 stages mocked → 12-stage plan","36","24","15","12 (4 mocked)","180","60","60"]],"f":[["stage"],["stage"],["stage"],["stage"],["total"]],"cls":["","","","","is-total"],"filterLabel":"Row","filterOpts":[["","All rows"],["stage","Per stage"],["total","Total"]]}]};
+  var exState = { ds: "players", q: "", f: "" };
+  var exTabs = $$(".explorer-tabs [role=tab]");
+
+  function exDataset(id) {
+    for (var i = 0; i < EXPLORER.datasets.length; i++) if (EXPLORER.datasets[i].id === id) return EXPLORER.datasets[i];
+    return EXPLORER.datasets[0];
+  }
+
+  function exStopReveal(restoreRest) {
+    if (currentRun && currentRun.def === EX_DEF && !currentRun.ended) {
+      var r = currentRun;
+      currentRun = null;
+      cancelRun(r, restoreRest !== false);
+    }
+  }
+
+  function renderExplorer() {
+    var ds = exDataset(exState.ds);
+    var panel = $("ex-panel");
+    var table = $("ex-table");
+    var head = $("ex-head");
+    var body = $("ex-body");
+    var caption = $("ex-table-caption");
+    var cap = $("ex-caption");
+    var count = $("ex-count");
+    var note = $("ex-note");
+    var filter = $("ex-filter");
+    if (!table || !head || !body) return;
+    var i;
+    for (i = 0; i < exTabs.length; i++) {
+      var active = exTabs[i].getAttribute("data-set") === ds.id;
+      exTabs[i].setAttribute("aria-selected", active ? "true" : "false");
+      exTabs[i].tabIndex = active ? 0 : -1;
+    }
+    if (panel) panel.setAttribute("aria-labelledby", "ex-tab-" + ds.id);
+    table.setAttribute("data-ds", ds.id);
+    if (caption) caption.textContent = ds.caption;
+    if (cap) cap.textContent = ds.caption;
+    if (filter) {
+      while (filter.firstChild) filter.removeChild(filter.firstChild);
+      for (i = 0; i < ds.filterOpts.length; i++) {
+        var opt = document.createElement("option");
+        opt.value = ds.filterOpts[i][0];
+        opt.textContent = ds.filterOpts[i][1];
+        filter.appendChild(opt);
+      }
+      filter.value = exState.f;
+    }
+    while (head.firstChild) head.removeChild(head.firstChild);
+    var tr = document.createElement("tr");
+    for (i = 0; i < ds.cols.length; i++) {
+      var th = document.createElement("th");
+      th.scope = "col";
+      if (ds.cols[i][1]) th.className = "num";
+      th.textContent = ds.cols[i][0];
+      tr.appendChild(th);
+    }
+    head.appendChild(tr);
+    var q = exState.q.trim().toLowerCase();
+    var f = exState.f;
+    var shown = 0;
+    while (body.firstChild) body.removeChild(body.firstChild);
+    for (var r = 0; r < ds.rows.length; r++) {
+      var row = ds.rows[r];
+      var rf = ds.f[r];
+      if (f && rf.indexOf(f) === -1) continue;
+      if (q && row.join(" ").toLowerCase().indexOf(q) === -1) continue;
+      shown++;
+      var trr = document.createElement("tr");
+      if (ds.cls[r]) trr.className = ds.cls[r];
+      for (var k = 0; k < ds.cols.length; k++) {
+        var td = document.createElement("td");
+        var val = row[k] == null ? "" : String(row[k]);
+        if (ds.cols[k][1] && val !== "" && val !== "—") td.className = "num";
+        td.textContent = val;
+        trr.appendChild(td);
+      }
+      body.appendChild(trr);
+    }
+    if (shown === 0) {
+      var emptyRow = document.createElement("tr");
+      var emptyCell = document.createElement("td");
+      emptyCell.colSpan = ds.cols.length;
+      emptyCell.className = "ex-empty";
+      emptyCell.textContent = "No sample rows match the current search and filter.";
+      emptyRow.appendChild(emptyCell);
+      body.appendChild(emptyRow);
+    }
+    if (count) count.textContent = "Showing " + shown + " of " + ds.rows.length + " sample rows" + ((q || f) ? " (filtered)" : "");
+    if (note) note.textContent = ds.note;
+  }
+
+  function exSelectTab(id, focusTab) {
+    exStopReveal(true);
+    exState.ds = id;
+    exState.q = "";
+    exState.f = "";
+    var search = $("ex-search");
+    if (search) search.value = "";
+    var filter = $("ex-filter");
+    if (filter) filter.value = "";
+    renderExplorer();
+    if (focusTab) {
+      for (var i = 0; i < exTabs.length; i++) if (exTabs[i].getAttribute("data-set") === id) exTabs[i].focus();
+    }
+  }
+
+  var EX_DEF = {
+    fig: "scene-explorer",
+    total: 900,
+    finalLabel: "Final state: sample rows revealed.",
+    beats: [
+      { t: 0, label: "Reveal started · caption and header first, then rows in reading order.", run: function (run) {
+        revealFade(run, $("ex-caption"), 200, 0);
+        var table = $("ex-table");
+        var cap = table ? table.querySelector("caption") : null;
+        animIn(run, cap, { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 200, 0, EASE_OUT);
+        var hr = document.querySelector("#ex-head tr");
+        animIn(run, hr, { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 200, 0, EASE_OUT);
+      } },
+      { t: 220, label: "Revealing rows with a 45 ms stagger…", run: function (run) {
+        var rows = $$("#ex-body tr");
+        for (var i = 0; i < rows.length; i++) {
+          animIn(run, rows[i], { opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }, 220, i * 45, EASE_OUT);
+        }
+      } }
+    ],
+    resetDom: function () {
+      ["ex-caption", "ex-note"].forEach(function (id) { clearEl($(id)); });
+      var table = $("ex-table");
+      if (table) {
+        var cap = table.querySelector("caption");
+        if (cap) { cap.style.opacity = ""; cap.style.transform = ""; }
+      }
+      var hr = document.querySelector("#ex-head tr");
+      if (hr) { hr.style.opacity = ""; hr.style.transform = ""; }
+      $$("#ex-body tr").forEach(function (row) { row.style.opacity = ""; row.style.transform = ""; });
+    },
+    prepare: function (run) {
+      var cap = $("ex-caption");
+      var note = $("ex-note");
+      var table = $("ex-table");
+      var tableCap = table ? table.querySelector("caption") : null;
+      var hr = document.querySelector("#ex-head tr");
+      var rows = $$("#ex-body tr");
+      run.total = 220 + rows.length * 45 + 320;
+      [cap, note, tableCap, hr].forEach(function (el) { if (el) { el.style.opacity = "0"; el.style.transform = "translateY(4px)"; } });
+      for (var i = 0; i < rows.length; i++) { rows[i].style.opacity = "0"; rows[i].style.transform = "translateY(4px)"; }
+    }
+  };
+
+  function initExplorer() {
+    if (!exTabs.length) return;
+    var search = $("ex-search");
+    var filter = $("ex-filter");
+    for (var i = 0; i < exTabs.length; i++) {
+      (function (tab, idx) {
+        tab.addEventListener("click", function () { exSelectTab(tab.getAttribute("data-set"), false); });
+        tab.addEventListener("keydown", function (ev) {
+          var n = idx, handled = true;
+          if (ev.key === "ArrowRight") n = (idx + 1) % exTabs.length;
+          else if (ev.key === "ArrowLeft") n = (idx - 1 + exTabs.length) % exTabs.length;
+          else if (ev.key === "Home") n = 0;
+          else if (ev.key === "End") n = exTabs.length - 1;
+          else handled = false;
+          if (!handled) return;
+          ev.preventDefault();
+          exSelectTab(exTabs[n].getAttribute("data-set"), true);
+        });
+      })(exTabs[i], i);
+    }
+    if (search) search.addEventListener("input", function () {
+      exStopReveal(true);
+      exState.q = search.value;
+      renderExplorer();
+    });
+    if (filter) filter.addEventListener("change", function () {
+      exStopReveal(true);
+      exState.f = filter.value;
+      renderExplorer();
+    });
+    renderExplorer();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Layer inspector tabs                                                */
+  /* ------------------------------------------------------------------ */
+
+  var layerTabs = $$(".layer-tabs [role=tab]");
+  var layerPanels = $$(".layer-panel");
+  var layerActive = "00";
+  var layerAnims = [];
+
+  function cancelInspectorAnims() {
+    for (var i = 0; i < layerAnims.length; i++) { try { layerAnims[i].cancel(); } catch (e) { /* noop */ } }
+    layerAnims = [];
+    $$(".layer-panel, .layer-panel .card").forEach(clearEl);
+  }
+
+  function activateLayer(key, instant, animate) {
+    layerActive = key;
+    var i;
+    for (i = 0; i < layerTabs.length; i++) {
+      var on = layerTabs[i].getAttribute("data-layer") === key;
+      layerTabs[i].setAttribute("aria-selected", on ? "true" : "false");
+      layerTabs[i].tabIndex = on ? 0 : -1;
+    }
+    for (i = 0; i < layerPanels.length; i++) layerPanels[i].hidden = layerPanels[i].getAttribute("data-layer") !== key;
+    safeSet("dd-mock-layer", key);
+    cancelInspectorAnims();
+    if (instant || !animate || motionOff()) return;
+    var panel = document.querySelector('.layer-panel[data-layer="' + key + '"]');
+    if (!panel || !panel.animate) return;
+    panel.style.opacity = "1";
+    panel.style.transform = "translateY(0px)";
+    layerAnims.push(panel.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }], { duration: 180, easing: EASE_OUT, fill: "none" }));
+    var cards = $$(".card", panel);
+    for (i = 0; i < cards.length; i++) {
+      cards[i].style.opacity = "1";
+      cards[i].style.transform = "translateY(0px)";
+      layerAnims.push(cards[i].animate([{ opacity: 0, transform: "translateY(0px)" }, { opacity: 1, transform: "translateY(0px)" }], { duration: 180, easing: EASE_OUT, delay: i * 40, fill: "none" }));
+    }
+  }
+
+  function initInspector() {
+    if (!layerTabs.length) return;
+    for (var i = 0; i < layerTabs.length; i++) {
+      (function (tab, idx) {
+        tab.addEventListener("click", function () {
+          var key = tab.getAttribute("data-layer");
+          if (key === layerActive) return;
+          activateLayer(key, false, true);
+        });
+        tab.addEventListener("keydown", function (ev) {
+          var n = idx, handled = true;
+          if (ev.key === "ArrowRight") n = (idx + 1) % layerTabs.length;
+          else if (ev.key === "ArrowLeft") n = (idx - 1 + layerTabs.length) % layerTabs.length;
+          else if (ev.key === "Home") n = 0;
+          else if (ev.key === "End") n = layerTabs.length - 1;
+          else handled = false;
+          if (!handled) return;
+          ev.preventDefault();
+          activateLayer(layerTabs[n].getAttribute("data-layer"), true, false);
+          layerTabs[n].focus();
+        });
+      })(layerTabs[i], i);
+    }
+    var saved = safeGet("dd-mock-layer");
+    var known = false;
+    for (var j = 0; j < layerTabs.length; j++) if (layerTabs[j].getAttribute("data-layer") === saved) known = true;
+    activateLayer(known ? saved : "00", true, false);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Cancel everything when Motion is switched off or the tab hides      */
+  /* ------------------------------------------------------------------ */
+
+  function stopEverythingForMotionOff() {
+    var i;
+    for (i = 0; i < coverAnims.length; i++) { try { coverAnims[i].cancel(); } catch (e) { /* noop */ } }
+    coverAnims = [];
+    cancelInspectorAnims();
+    if (currentRun) {
+      var r = currentRun;
+      currentRun = null;
+      cancelRun(r, false);
+    }
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && currentRun && !currentRun.ended) {
+      var r = currentRun;
+      currentRun = null;
+      cancelRun(r, false);
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Boot                                                                */
+  /* ------------------------------------------------------------------ */
+
+  var SCENE_DEFS = [S1_DEF, S2_DEF, S3_DEF, S4_DEF, S5_DEF, S6_DEF, EX_DEF];
+  for (var s = 0; s < SCENE_DEFS.length; s++) bindScene(SCENE_DEFS[s]);
+  initS6();
+  initExplorer();
+  initInspector();
+  if (mqReduce && mqReduce.addEventListener) mqReduce.addEventListener("change", function () {
+    if (mqReduce.matches) stopEverythingForMotionOff();
+  });
+  playCover();
+})();
+
+</script>
+</body>
+</html>

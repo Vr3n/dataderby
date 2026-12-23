@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from dataderby.fixtures.cli import main
+from dataderby.cli import main
 
 
 def run(argv: Sequence[str] | None = None) -> int:

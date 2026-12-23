@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # lock.py splits on msvcrt/flock, so both branches are exercised.
+        # SQLite WAL and Windows filesystem semantics are exercised on both OSes.
         os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
@@ -40,7 +40,7 @@ jobs:
         run: uv run ruff check
 
       - name: Types
-        run: uv run mypy main.py
+        run: uv run mypy
 
       - name: Tests
         run: uv run pytest -q

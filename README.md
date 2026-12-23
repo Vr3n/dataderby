@@ -1,181 +1,121 @@
-# Data Derby
+# Data Derby — WhoScored V1 (local only)
 
-[![gates](https://github.com/Vr3n/dataderby/actions/workflows/ci.yml/badge.svg)](https://github.com/Vr3n/dataderby/actions/workflows/ci.yml)
+Local-only rewrite of the WhoScored football data pipeline. The approved
+architecture is [`plans/WhoScored V1 Architecture Specification.html`](plans/WhoScored%20V1%20Architecture%20Specification.html),
+applied as **Architecture A**: one worker, local Bronze files, SQLite WAL for
+operational state, DuckDB for analytics.
 
-Football competition data pipeline. Two independent slices: the 2026/27 fixture
-calendar for twelve competitions (SQLite, orchestrated by Dagster), and the
-WhoScored team-statistics pipeline (DuckDB, append-only snapshots).
+> **Review status (2026-12-22):** **Phase 0 hardening is complete** (77 tests
+> green; see [`docs/reports/v1-phase0-hardening.md`](docs/reports/v1-phase0-hardening.md)).
+> The offline core now enforces strict contracts, failure classification,
+> post-commit safety, requeue, UTC/path independence, post-match extra-time
+> scheduling, standings decoupling, and a single-writer lock. The live
+> Patchright adapter and scheduler remain the Phase 1 gate before real
+> ingestion. New to the vocabulary? Start with the
+> [`visual primer`](docs/reports/v1-beginner-visual-primer.html); the
+> implementation walkthrough is the
+> [`Phase 0 hardening field guide`](docs/reports/v1-phase0-hardening-field-guide.html).
+> For the scraping endpoint/request design, read
+> [`The WhoScored Scraping Atlas`](docs/reports/v1-scraping-atlas.html).
+> The offline mock of the revised Phase 1 flow is documented in the
+> [`mock-run report`](docs/reports/v1-mock-run.html) and its
+> [technical report](docs/reports/v1-mock-run.md).
+> Deferred FotMob research is in the [`research report`](docs/reports/v1-fotmob-research.md),
+> [`visual atlas`](docs/reports/v1-fotmob-atlas.html), and
+> [`integration plan`](docs/reports/v1-fotmob-integration-plan.md); implementation
+> remains gated on F0 compliance/legal approval.
+> Deferred Sofascore research is in the [`research report`](docs/reports/v1-sofascore-research.md)
+> and [`visual atlas`](docs/reports/v1-sofascore-atlas.html); match API payloads remain
+> unverified behind the Turnstile captcha gate.
+> The live 4-match Premier League V1 simulation is documented in the
+> [`live-run report`](docs/reports/v1-live-4match-run.md) and
+> [`dashboard`](docs/reports/v1-live-4match-run.html). The follow-up fix review
+> is in [`live-fixes viability`](docs/reports/v1-live-fixes-viability.md).
+> For the full story, interview preparation and questions to ask, read the
+> [`Project Evolution Book`](docs/reports/project-evolution.html).
 
-## Sources
+## What is in the box
 
-The two datasets come from different websites, on purpose:
-
-| Data | Source | Why |
+| Layer | Store | Responsibility |
 |---|---|---|
-| Fixture calendar | [fixturedownload.com](https://fixturedownload.com) | Plain CSV exports, no login, one file per competition |
-| Team season stats (planned) | WhoScored | Per-team measure tables, not available as a bulk export |
+| Operational state | `data/ops.sqlite3` (SQLite WAL) | `scrape_jobs` (one row per match) and append-only `scrape_job_events` |
+| Bronze | `data/bronze/whoscored/match_id=<id>/<utc>.json` | immutable raw payloads written via `.tmp` → `fsync` → `os.replace` |
+| Analytics | `data/analytics.duckdb` (DuckDB) | `player_match_stats`, `standings_snapshots`, `v_latest_standings` |
 
-The WhoScored discovery notes and decision deck are in
-[`docs/research/whoscored-discovery-report.md`](docs/research/whoscored-discovery-report.md) and
-[`docs/slides/whoscored-discovery-report.html`](docs/slides/whoscored-discovery-report.html). The
-decisions and the cadence evidence are in
-[`docs/research/whoscored-decisions.md`](docs/research/whoscored-decisions.md) and
-[`docs/research/whoscored-cadence.md`](docs/research/whoscored-cadence.md).
-
-The final v1 plan and its 47-slide deck are in
-[`plans/v1-implementation-plan.md`](plans/v1-implementation-plan.md) and
-[`docs/slides/dataderby-v1-plan.html`](docs/slides/dataderby-v1-plan.html). The executable build
-order and test matrix are in [`plans/v1-build-plan.md`](plans/v1-build-plan.md).
-
-The P0–P7 production-readiness review is a beginner-oriented animated deck in
-[`docs/slides/production-readiness-slides.html`](docs/slides/production-readiness-slides.html):
-one concept per slide, each with a plain-language explanation, a source, and a
-recommendation. Open it in a browser; it works offline.
-
-Documentation is organised by kind — decisions, reports, decks, research, design,
-and archived reference. Start at [`docs/README.md`](docs/README.md); the layout
-and its Databricks/Azure mapping are in
-[`docs/design/project-structure.md`](docs/design/project-structure.md).
-
-They are independent inputs. The calendar is used to decide *when* to scrape team
-stats, not to join against them: the fixture site publishes display names
-(`Spurs`, `Man Utd`), while WhoScored keys teams on numeric `teamId`. Nothing in v1
-joins the two by team name, and the `fixtures` table does not claim to share a
-vocabulary with the team-stats tables.
-
-The provenance of each competition row is stored alongside it
-(`competitions.fixturedownload_slug` and `competitions.fixturedownload_url`), so the
-export a fixture came from is always recoverable from the database.
+The state machine is `pending → in_progress → fetched → parsed`, with
+`pending` retries/defers and terminal `failed`. The crash-safe rule is:
+**commit the idempotent DuckDB upsert before marking SQLite `parsed`**. A
+restart that sees `fetched` re-parses the verified raw file instead of
+re-fetching the source.
 
 ## Quick start
 
 ```powershell
 uv sync
-uv run python main.py refresh         # download and store all fixtures
-uv run python main.py next --days 7   # what is on in the next week (IST)
-.\scripts\dagster.ps1                 # Dagster UI at http://127.0.0.1:3000
+uv run dataderby init
+uv run dataderby enqueue --match-id 142 --kickoff-time 2026-12-22T10:00:00Z
+# Offline/replay path: put 142.json in a directory and process due jobs.
+uv run dataderby process --payload-dir .\inbox
+uv run dataderby status --json
 ```
 
-## WhoScored pipeline
+The canonical payload contract is a JSON object with `whoscored_match_id`,
+`players[]` (`whoscored_player_id`, `whoscored_team_id`, `shots`, `xg`, `xa`,
+...), and `standings[]` (`whoscored_competition_id`, `whoscored_season_id`,
+`snapshot_date`, `whoscored_team_id`, `rank`, `points`, ...). The live
+Patchright fetch adapter is the next integration step; the pipeline already
+accepts any `Fetcher` with the same result contract.
 
-The team-statistics pipeline has its own entry point. It is separate from the
-fixture commands above, and `main.py` still belongs to the fixture CLI:
+## Source posture
 
-```powershell
-uv run dataderby stages list
-uv run dataderby probe --stage epl-2026-2027          # one feed, no writes
-uv run dataderby run --stage epl-2026-2027 --dry-run  # validate in memory
-uv run dataderby run --stage epl-2026-2027
-uv run dataderby freshness
-uv run dataderby verify
-```
+WhoScored is a session-bound, anti-bot-protected source. Match statistics are
+embedded in an HTML page (~1.2 MB `matchCentreData`), not a per-match JSON API.
+The distilled source contract is in
+[`docs/research/whoscored-source-contract.md`](docs/research/whoscored-source-contract.md)
+and the licence/fetch posture is restated in
+[`docs/adr/0001-local-only-sqlite-duckdb.md`](docs/adr/0001-local-only-sqlite-duckdb.md):
+local and private, raw payloads never committed, no public redistribution.
 
-Exit codes: `0` ok, `2` fetch failed, `3` blocked, `4` config, `5` locked,
-`6` internal or verification mismatch. The phase report is
-[`docs/reports/p8-cli-operations.md`](docs/reports/p8-cli-operations.md) and the
-one-page summary is [`docs/reports/p8-summary.md`](docs/reports/p8-summary.md).
+## Capacity at a glance
 
-The schema is applied through a checksummed ledger (`schema_migration`), so an
-applied SQL file is never re-run and never silently edited.
+The full napkin math is in
+[`docs/reports/v1-napkin-math.md`](docs/reports/v1-napkin-math.md), and the
+senior data engineering review (including Swarm 4 QA findings and the delivery
+roadmap) is in
+[`docs/reports/v1-local-review.html`](docs/reports/v1-local-review.html).
+Headline numbers for local-only V1:
 
-## Data contract
-
-What the WhoScored pipeline's data can and cannot answer:
-
-| It can | It cannot |
-|---|---|
-| cumulative season measures per team (20–36 teams per snapshot) | per-match attribution — there is no match grain, only snapshots |
-| league-table state per snapshot: rank, points, form, W/D/L | event data — no goals, cards, or substitutions as events |
-| when something was observed (`observed_at`) and accepted (`accepted_at`) | expected goals (xG) or any model output |
-| whether the table moved between snapshots (`v_snapshot_delta`) | why a deduction was applied — only the gap is recorded |
-| which deductions exist (`v_points_adjustments`) | future fixtures — the fixture calendar is a separate slice |
-
-Snapshots land on the schedule in [`docs/design/runbook.md`](docs/design/runbook.md):
-daily at 06:00 IST plus provisional post-match sweeps. A snapshot is one
-observation, never a live table.
-
-## Source use
-
-WhoScored data is captured politely (1.2 s pacing, per-run request budget,
-`Retry-After` honoured) and kept as raw evidence, not republished. The licence
-posture, the robots record, and what may and may not leave the pipeline are in
-[`docs/adr/0006-source-use.md`](docs/adr/0006-source-use.md). Review that ADR
-before any derived data is shared or published.
+- Raw match HTML is the dominant disk cost: **≈3.0–3.75 GB/season** raw,
+  **≈0.60–0.94 GB/season** gzipped, for 2,500 matches.
+- All-in compressed local footprint: **≈0.8–1.4 GB/season**, **≈4–7 GB over
+  five seasons** (uncompressed HTML-inclusive: **≈17–21 GB** over five seasons).
+- Concurrency 1 clears a 10–25 match weekend burst in **≈1.7–8.3 minutes**
+  (10–20 s/match); retries/gate stalls can push a 25-match burst past 10 min.
+- Parsed player-grain data is small (~55k–75k rows/season); the spec's 3.75M
+  rows/season implies a wider event grain that the ER diagram does not show.
 
 ## Layout
 
 ```
-config/dagster.yaml        Dagster instance config (SQLite)
-src/dataderby/fixtures/    competitions, download, parse, store, assets, CLI
-src/dataderby/             WhoScored pipeline: page, fetch, raw, parse, publish, cli
-sql/                       001 schema, 002 assertions, 003 views
-tests/                     parser, storage, service, CLI, downloader, pipeline
-data/                      ignored: raw CSVs, SQLite databases, Dagster history
+plans/WhoScored V1 Architecture Specification.html   approved design
+src/dataderby/       settings, ops (SQLite), bronze, analytics (DuckDB), pipeline, cli
+sql/                 001_sqlite_ops.sql, 002_duckdb_analytics.sql
+tests/               strict models, state machine, atomic landing, upserts, crash recovery, CLI
+scripts/             benchmark_phase0.py (synthetic + production standings replay metrics)
+docs/reports/        napkin math, implementation report, Phase 0 report, visual guides
+docs/adr/            local-only architecture and source/fetch decision
+docs/research/       distilled WhoScored source contract
+docs/design/         repository structure map
 ```
-
-## Storage
-
-Two SQLite databases, deliberately separate:
-
-| Database | Holds | Why |
-|---|---|---|
-| `data/fixtures.sqlite3` | `competitions`, `fixtures`, views | domain data |
-| `data/dagster/history/` | Dagster runs, events, schedules | orchestrator state |
-
-Dagster's instance database is its own bookkeeping. Domain tables do not belong in it:
-Dagster migrates that schema between versions, and mixing the two makes both harder to
-reason about.
-
-The calendar tables:
-
-- `competitions` — one row per competition, with the source row counts.
-- `fixtures` — one row per match, keyed on competition + season + round + teams.
-- `v_upcoming_fixtures` — matches with a kick-off in the future.
-
-## Timezone
-
-fixturedownload.com times are fetched as **UTC** and converted to **Asia/Kolkata** with `zoneinfo`.
-Both are stored: `kickoff_utc` for ordering and joining, `kickoff_ist` for display.
-
-The WhoScored snapshot tables take a different approach, decided in
-[`docs/adr/0008-timestamptz.md`](docs/adr/0008-timestamptz.md): every timestamp is
-`TIMESTAMP WITH TIME ZONE`, so one column holds one instant. Local time is rendered
-at read time by [`v_snapshot_clock`](sql/003_views.sql), which shows UTC and IST side
-by side. There is no stored `observed_at_ist` column, and a different zone is a
-query-level expression rather than a schema change.
-
-The fixture table keeps its two columns. Migrating it is not part of v1.
-
-The source also offers an `IndiaStandardTime` export, but it is not used. Measured on
-19 Oct 2026: it is missing for five of twelve competitions, and where present it is wrong
-for 56 of 380 Premier League rows (match 46, 20/09 13:00 UTC, exported as 19/09 19:30).
-The UTC export is the reliable one.
-
-## Dagster
-
-`scripts/dagster.ps1` sets `DAGSTER_HOME`, points the instance at
-`data/dagster/history` (an absolute path is required — a relative one resolves against
-the working directory), and starts `dagster dev`.
-
-Assets:
-
-- `raw_fixture_csvs` — downloads the twelve UTC exports into `data/fixtures/raw/`.
-- `fixtures_table` — parses them into SQLite.
-
-Checks (all blocking): every kick-off carries `+05:30`, stored counts match the source,
-match numbers are unique per competition, and all twelve competitions are present.
-
-The job `fixture_refresh_job` runs daily at 06:00 Asia/Kolkata via
-`fixture_refresh_daily`.
 
 ## Quality gates
 
 ```powershell
 uv run ruff format --check
 uv run ruff check
+uv run mypy
 uv run mypy main.py
-uv run pytest
+uv run pytest -q
 ```
 
-The same four gates run in CI on Ubuntu and Windows for every push and pull
-request (`.github/workflows/ci.yml`).
+The same gates run in CI on Ubuntu and Windows.

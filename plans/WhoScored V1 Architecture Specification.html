@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhoScored V1 data pipeline architecture specification</title>
+
+  <!-- Google Fonts: Literata for book prose and IBM Plex Mono for technical metadata and code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
+
+  <!-- External Libraries: GSAP, ScrollTrigger, Chart.js v4, Mermaid v11 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <style>
+    /* Kindle e-ink design tokens */
+    :root {
+      --bg-paper: #F6F4EE;
+      --bg-surface: #EFECE4;
+      --ink-primary: #1A1A18;
+      --ink-muted: #5A5852;
+      --hairline: #D6D1C4;
+      --font-serif: 'Literata', Georgia, 'Times New Roman', serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Sepia reading mode */
+    [data-theme="sepia"] {
+      --bg-paper: #EFE7D6;
+      --bg-surface: #E7DEC9;
+      --ink-primary: #1A1A18;
+      --ink-muted: #575248;
+      --hairline: #CEC4AE;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      transition: background-color 0.25s ease;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      line-height: 1.72;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease;
+    }
+
+    /* 2px top hairline reading progress bar */
+    #reading-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background-color: var(--ink-primary);
+      transform-origin: left center;
+      transform: scaleX(0);
+      z-index: 1000;
+    }
+
+    /* Unobtrusive top-right reader controls */
+    .reader-controls {
+      position: fixed;
+      top: 14px;
+      right: 20px;
+      display: flex;
+      gap: 14px;
+      z-index: 900;
+      background-color: var(--bg-paper);
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--hairline);
+      transition: background-color 0.25s ease;
+    }
+
+    .reader-btn {
+      background: none;
+      border: none;
+      padding: 2px 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+      cursor: pointer;
+      border-bottom: 1px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .reader-btn:hover,
+    .reader-btn.active {
+      color: var(--ink-primary);
+      border-bottom-color: var(--ink-primary);
+    }
+
+    /* Centered book column */
+    .book-container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 72px 24px 112px 24px;
+    }
+
+    /* Header & Metadata */
+    header.doc-header {
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--hairline);
+      margin-bottom: 36px;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: 2.05rem;
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin: 0 0 14px 0;
+      color: var(--ink-primary);
+    }
+
+    .doc-meta {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    /* Printed-book Table of Contents */
+    nav.toc {
+      margin-bottom: 52px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .toc-title {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin: 0 0 14px 0;
+    }
+
+    .toc-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .toc-list li {
+      margin-bottom: 6px;
+      font-size: 15.5px;
+    }
+
+    .toc-list a {
+      color: var(--ink-primary);
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.15s ease;
+    }
+
+    .toc-list a:hover {
+      border-bottom-color: var(--ink-primary);
+    }
+
+    .toc-num {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: inline-block;
+      width: 34px;
+    }
+
+    /* Chapters & Headings */
+    section.chapter {
+      margin-bottom: 64px;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 1.45rem;
+      font-weight: 600;
+      line-height: 1.35;
+      margin: 0 0 18px 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--hairline);
+      color: var(--ink-primary);
+    }
+
+    h3 {
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin: 32px 0 12px 0;
+      color: var(--ink-primary);
+    }
+
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-right: 8px;
+    }
+
+    p {
+      margin: 0 0 16px 0;
+    }
+
+    ul {
+      margin: 0 0 20px 0;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 10px;
+    }
+
+    li strong {
+      font-weight: 600;
+    }
+
+    /* Inline code */
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      background-color: var(--bg-surface);
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+
+    /* Printed code listings */
+    .code-listing {
+      margin: 22px 0 28px 0;
+      padding: 16px 18px;
+      border-left: 2px solid var(--ink-primary);
+      background-color: var(--bg-surface);
+      overflow-x: auto;
+    }
+
+    .code-listing-title {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin: 0 0 10px 0;
+      letter-spacing: 0.02em;
+    }
+
+    .code-listing pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--ink-primary);
+      white-space: pre;
+    }
+
+    /* Figures, Charts, and Mermaid Diagrams */
+    .figure-box {
+      margin: 28px 0 34px 0;
+      padding: 20px 18px 16px 18px;
+      border: 1px solid var(--hairline);
+      background-color: var(--bg-paper);
+      break-inside: avoid;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-wrapper-tall {
+      height: 290px;
+    }
+
+    .chart-wrapper-med {
+      height: 260px;
+    }
+
+    .mermaid-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+    }
+
+    .mermaid {
+      width: 100%;
+      text-align: center;
+    }
+
+    .figure-caption {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+      margin: 14px 0 0 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    /* Clean Book Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 22px 0 28px 0;
+      break-inside: avoid;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      text-align: left;
+      color: var(--ink-muted);
+      padding: 9px 10px;
+      border-top: 1.5px solid var(--ink-primary);
+      border-bottom: 1px solid var(--ink-primary);
+      vertical-align: bottom;
+    }
+
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: top;
+      color: var(--ink-primary);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 1.5px solid var(--ink-primary);
+    }
+
+    .num {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+
+    .table-caption {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      margin-top: 10px;
+    }
+
+    /* Footer */
+    footer.doc-footer {
+      margin-top: 72px;
+      padding-top: 20px;
+      border-top: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      .book-container {
+        padding: 64px 18px 80px 18px;
+      }
+      h1 {
+        font-size: 1.65rem;
+      }
+      .reader-controls {
+        top: 8px;
+        right: 12px;
+      }
+      .chart-wrapper-tall {
+        height: 320px;
+      }
+    }
+
+    /* Print / PDF Styles */
+    @media print {
+      html, body {
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      #reading-progress,
+      .reader-controls {
+        display: none !important;
+      }
+      .book-container {
+        max-width: 100%;
+        padding: 0;
+        margin: 0;
+      }
+      section.chapter {
+        opacity: 1 !important;
+        transform: none !important;
+        margin-bottom: 36px;
+      }
+      .figure-box,
+      .table-wrap,
+      .code-listing {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      h2, h3 {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top-of-page 2px reading progress bar -->
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <!-- Minimal top-right controls -->
+  <div class="reader-controls" role="region" aria-label="Reading display controls">
+    <button type="button" class="reader-btn active" id="btn-paper" onclick="setTheme('paper')">Paper</button>
+    <button type="button" class="reader-btn" id="btn-sepia" onclick="setTheme('sepia')">Sepia</button>
+    <button type="button" class="reader-btn" id="btn-print" onclick="window.print()">Print / PDF</button>
+  </div>
+
+  <main class="book-container">
+
+    <!-- Document Title & Metadata -->
+    <header class="doc-header">
+      <h1>WhoScored V1 data pipeline architecture specification</h1>
+      <p class="doc-meta">
+        Document status: Approved for V1 implementation. Target operator: Solo developer. Target monthly budget: $0 USD.
+      </p>
+    </header>
+
+    <!-- Minimal Table of Contents -->
+    <nav class="toc" aria-label="Table of contents">
+      <p class="toc-title">Contents</p>
+      <ol class="toc-list">
+        <li><a href="#sec-1"><span class="toc-num">&sect; 1</span>System overview and constraints</a></li>
+        <li><a href="#sec-2"><span class="toc-num">&sect; 2</span>Napkin math and capacity sizing</a></li>
+        <li><a href="#sec-3"><span class="toc-num">&sect; 3</span>UML behavioral and structural diagrams</a></li>
+        <li><a href="#sec-4"><span class="toc-num">&sect; 4</span>Deployment architectures: Local single-PC vs $0 cloud</a></li>
+        <li><a href="#sec-5"><span class="toc-num">&sect; 5</span>Architecture decision records (ADRs)</a></li>
+        <li><a href="#sec-6"><span class="toc-num">&sect; 6</span>Core SQL schema and transactional patterns</a></li>
+        <li><a href="#sec-7"><span class="toc-num">&sect; 7</span>Deferred scope for V2</a></li>
+      </ol>
+    </nav>
+
+    <!-- § 1. System overview and constraints -->
+    <section class="chapter" id="sec-1">
+      <h2><span class="sec-num">&sect; 1</span>System overview and constraints</h2>
+      <p>
+        This specification defines the V1 data pipeline that scrapes football match statistics and league standings from WhoScored.com into a medallion architecture. It prioritizes crash recovery, zero duplicate rows, and a $0 monthly budget over sub-minute latency.
+      </p>
+      <ul>
+        <li><strong>Source behavior.</strong> WhoScored has no public API and enforces anti-bot controls that return HTTP 429, 403, 503, and silent HTTP 200 challenge pages.</li>
+        <li><strong>Data mutability.</strong> Completed match pages stay immutable for V1 purposes, while league standings overwrite in place after each matchday.</li>
+        <li><strong>Traffic shape.</strong> Weekend schedules produce bursts of 10 to 25 simultaneous full-time whistles on Saturday and Sunday afternoons.</li>
+        <li><strong>Budget limit.</strong> All infrastructure must run on existing personal hardware or permanent $0 cloud free tiers.</li>
+      </ul>
+    </section>
+
+    <!-- § 2. Napkin math and capacity sizing -->
+    <section class="chapter" id="sec-2">
+      <h2><span class="sec-num">&sect; 2</span>Napkin math and capacity sizing</h2>
+
+      <h3>2.1 Match volume and annual storage</h3>
+      <p>
+        Europe's top five leagues contain 96 teams. Three 20-team leagues play 380 matches each, totaling 1,140 matches. Two 18-team leagues play 306 matches each, totaling 612 matches. Adding 750 matches from two extra divisions totals 2,500 matches per season, or about 250 matches per month across 10 months.
+      </p>
+
+      <div class="figure-box">
+        <div class="chart-wrapper chart-wrapper-tall">
+          <canvas id="storageChart" aria-label="Annual storage footprint chart"></canvas>
+        </div>
+        <p class="figure-caption">
+          Figure 1. Annual storage footprint across 7 divisions (GB), comparing uncompressed raw size against compressed storage.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Data asset</th>
+              <th>Volume per season</th>
+              <th>Uncompressed</th>
+              <th>Compressed</th>
+              <th>Format</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Raw HTML fallback</td>
+              <td class="num">2,500 files</td>
+              <td class="num">3.75 GB</td>
+              <td class="num">0.75 GB</td>
+              <td>Gzipped HTML</td>
+            </tr>
+            <tr>
+              <td>Raw JSON payloads</td>
+              <td class="num">2,500 files</td>
+              <td class="num">1.25 GB</td>
+              <td class="num">0.25 GB</td>
+              <td>Gzipped JSON</td>
+            </tr>
+            <tr>
+              <td>Parsed rows (DuckDB / Parquet)</td>
+              <td class="num">3.75M rows</td>
+              <td class="num">0.45 GB</td>
+              <td class="num">0.15 GB</td>
+              <td>DuckDB / Parquet</td>
+            </tr>
+            <tr>
+              <td>Daily standings snapshots</td>
+              <td class="num">300 snapshots</td>
+              <td class="num">0.015 GB</td>
+              <td class="num">0.005 GB</td>
+              <td>DuckDB / Parquet</td>
+            </tr>
+            <tr>
+              <td>SQLite WAL state + events</td>
+              <td class="num">17.5k rows</td>
+              <td class="num">0.004 GB</td>
+              <td class="num">0.004 GB</td>
+              <td>SQLite3 DB</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-caption">
+          Table 1. Annual storage footprint. One full season of raw JSON plus parsed analytics fits under 1.75 GB uncompressed and 0.45 GB compressed.
+        </p>
+      </div>
+
+      <h3>2.2 Single-worker weekend throughput (Concurrency = 1)</h3>
+      <p>
+        One <code>patchright</code> page load takes 4 to 8 seconds plus 2 to 5 seconds of random jitter. This yields 10 seconds per match under nominal conditions and 20 seconds per match under conservative slow-response conditions.
+      </p>
+
+      <div class="figure-box">
+        <div class="chart-wrapper chart-wrapper-med">
+          <canvas id="throughputChart" aria-label="Single-worker queue clearance time chart"></canvas>
+        </div>
+        <p class="figure-caption">
+          Figure 2. Single-worker clearance times at concurrency 1. One browser clears peak weekend bursts in under 10 minutes without risking multi-worker IP bans.
+        </p>
+      </div>
+
+      <h3>2.3 Monthly cloud compute and free-tier headroom</h3>
+      <p>
+        250 completed matches plus daily fixture syncs, standings scrapes, and stoppage-time rechecks equal roughly 500 page loads per month. At 20 seconds each, active scraping takes 10,000 seconds (167 minutes). With a 3x buffer for container cold starts and retries, monthly runtime is 30,000 seconds (500 minutes).
+      </p>
+
+      <div class="figure-box">
+        <div class="chart-wrapper chart-wrapper-tall">
+          <canvas id="headroomChart" aria-label="Monthly free-tier headroom chart"></canvas>
+        </div>
+        <p class="figure-caption">
+          Figure 3. Free-tier headroom at 500 monthly runtime minutes. Every service stays at or below 25% of its permanent free allowance.
+        </p>
+      </div>
+    </section>
+
+    <!-- § 3. UML behavioral and structural diagrams -->
+    <section class="chapter" id="sec-3">
+      <h2><span class="sec-num">&sect; 3</span>UML behavioral and structural diagrams</h2>
+      <p>
+        The behavioral and structural diagrams below specify exact crash boundaries, atomic write ordering, and database relationships shared across both local and cloud deployments.
+      </p>
+
+      <div class="figure-box">
+        <div class="mermaid-wrapper">
+          <div class="mermaid">
+sequenceDiagram
+    participant W as Worker (patchright)
+    participant SQ as SQLite WAL (ops)
+    participant WS as WhoScored.com
+    participant FS as Local Disk (Bronze)
+    participant DK as DuckDB (Silver/Gold)
+
+    W->>SQ: Reset stale in_progress (>10m) to pending
+    W->>SQ: BEGIN IMMEDIATE: mark in_progress + log event, COMMIT
+    W->>WS: GET match page (concurrency 1, 2 to 5s jitter)
+    WS-->>W: Payload + status
+
+    alt Match still live (stoppage or delay)
+        W->>SQ: Set next_check_at +10m, status=pending + log event
+    else HTTP 429/403/503 or HTTP 200 soft block
+        W->>SQ: Backoff, increment attempts (or mark failed) + log event
+    else Valid full-time payload
+        W->>FS: Write .tmp, fsync(), os.replace() to final path
+        W->>SQ: BEGIN IMMEDIATE: mark fetched + log event, COMMIT
+        W->>FS: Read verified raw file
+        W->>DK: COMMIT ON CONFLICT DO UPDATE (EXCLUDED overwrites)
+        Note over DK,SQ: Crash here is safe. Restart sees fetched and re-upserts idempotently.
+        W->>SQ: BEGIN IMMEDIATE: mark parsed + log event, COMMIT
+    end
+          </div>
+        </div>
+        <p class="figure-caption">
+          Figure 4. UML Sequence Diagram: End-to-end crash-safe scrape, atomic landing, and cross-database parse.
+        </p>
+      </div>
+
+      <div class="figure-box">
+        <div class="mermaid-wrapper">
+          <div class="mermaid">
+stateDiagram-v2
+    [*] --> pending : Daily fixture sync
+    pending --> in_progress : Claim due match
+    in_progress --> pending : Live defer next_check_at / Retryable error / Stale lease > 10m
+    in_progress --> fetched : Valid payload + atomic write
+    in_progress --> failed : Max retries hit
+    fetched --> parsed : DuckDB commit then SQLite update
+    fetched --> failed : Parser retries exceeded
+    parsed --> [*]
+          </div>
+        </div>
+        <p class="figure-caption">
+          Figure 5. UML State Machine Diagram: Entity-level match lifecycle.
+        </p>
+      </div>
+
+      <div class="figure-box">
+        <div class="mermaid-wrapper">
+          <div class="mermaid">
+erDiagram
+    scrape_jobs {
+        INTEGER match_id PK
+        TEXT kickoff_time
+        TEXT status
+        INTEGER attempts
+        TEXT started_at
+        TEXT next_check_at
+        TEXT raw_path
+        TEXT last_error
+        TEXT updated_at
+    }
+    scrape_job_events {
+        INTEGER event_id PK
+        INTEGER match_id FK
+        TEXT old_status
+        TEXT new_status
+        INTEGER attempt
+        TEXT error_code
+        TEXT created_at
+    }
+    player_match_stats {
+        INTEGER match_id PK
+        INTEGER player_id PK
+        INTEGER shots
+        REAL xg
+        REAL xa
+    }
+    standings_snapshots {
+        INTEGER competition_id PK
+        INTEGER season_id PK
+        DATE snapshot_date PK
+        INTEGER team_id PK
+        INTEGER points
+        INTEGER rank
+    }
+
+    scrape_jobs ||--o{ scrape_job_events : logs_transitions
+    scrape_jobs ||--o{ player_match_stats : produces_in_duckdb
+          </div>
+        </div>
+        <p class="figure-caption">
+          Figure 6. UML Class and Entity-Relationship Data Model across SQLite WAL and DuckDB.
+        </p>
+      </div>
+
+      <p>
+        Operational state (<code>scrape_jobs</code>) stays at one row per <code>match_id</code>, while <code>scrape_job_events</code> logs every transition inside the same <code>BEGIN IMMEDIATE</code> SQLite transaction. DuckDB attaches SQLite read-only (<code>ATTACH ... (TYPE sqlite, READ_ONLY)</code>) or pulls monotonically by <code>event_id</code> without SCD Type 2 or CDC.
+      </p>
+
+      <div class="figure-box">
+        <div class="mermaid-wrapper">
+          <div class="mermaid">
+sequenceDiagram
+    participant SC as Cloud Scheduler / GH Actions
+    participant CR as Stateless Runner
+    participant R2 as Cloudflare R2
+    participant WS as WhoScored.com
+    participant LD as Local DuckDB (Laptop)
+
+    SC->>CR: Trigger scheduled job
+    CR->>R2: Download ops/scraper_state.db
+    CR->>WS: Scrape due matches (concurrency 1 + jitter)
+    WS-->>CR: Validated payload
+    CR->>R2: Put raw JSON (Bronze)
+    CR->>R2: Put compacted Parquet (Silver/Gold)
+    CR->>CR: Run PRAGMA wal_checkpoint(TRUNCATE)
+    CR->>R2: Upload clean ops/scraper_state.db
+    LD->>R2: Query Parquet via httpfs ($0 egress)
+          </div>
+        </div>
+        <p class="figure-caption">
+          Figure 7. UML Sequence Diagram: Stateless $0 cloud run with Cloudflare R2 sync.
+        </p>
+      </div>
+    </section>
+
+    <!-- § 4. Deployment architectures: Local single-PC vs $0 cloud -->
+    <section class="chapter" id="sec-4">
+      <h2><span class="sec-num">&sect; 4</span>Deployment architectures: Local single-PC vs $0 cloud</h2>
+
+      <h3>4.1 Architecture A, local single-PC deployment</h3>
+      <div class="figure-box">
+        <div class="mermaid-wrapper">
+          <div class="mermaid">
+flowchart TD
+    S["OS Scheduler: cron or Task Scheduler"] --> W["Single Patchright Worker (concurrency 1)"]
+    W -->|"2 to 5s jitter"| WS["WhoScored.com"]
+    WS -->|"JSON or HTML"| V["Content Validator"]
+    V -->|".tmp + fsync + os.replace"| B["Local Disk Bronze (Raw Files)"]
+    W <-->|"BEGIN IMMEDIATE"| SQ["SQLite WAL: scrape_jobs & scrape_job_events"]
+    B --> P["Idempotent Parser"]
+    P -->|"1. ON CONFLICT DO UPDATE"| DK["Local DuckDB (Silver & Gold)"]
+    P -->|"2. Mark parsed + event"| SQ
+    SQ -.->|"ATTACH READ_ONLY"| DK
+          </div>
+        </div>
+        <p class="figure-caption">
+          Figure 8. Local single-PC component architecture.
+        </p>
+      </div>
+
+      <ul>
+        <li><strong>Residential IP advantage.</strong> Requests originate from a home ISP, avoiding datacenter ASN blocks enforced by anti-bot firewalls.</li>
+        <li><strong>Browser memory hygiene.</strong> The worker closes and recreates the Chromium browser context every 10 to 15 matches to keep memory usage flat.</li>
+        <li><strong>Zero cloud spend.</strong> All compute, raw landing, state tracking, and analytical queries run locally at $0 per month.</li>
+        <li><strong>Primary operational risk.</strong> Completed match pages wait safely across downtime, but mutable league standings are lost forever if the laptop sleeps through Saturday and Sunday matchdays.</li>
+      </ul>
+
+      <h3>4.2 Architecture B, zero-dollar cloud deployment</h3>
+      <div class="figure-box">
+        <div class="mermaid-wrapper">
+          <div class="mermaid">
+flowchart TD
+    SC["Cloud Scheduler or GitHub Actions"] --> CR["Cloud Run Jobs / Actions Linux"]
+    CR <-->|"Sync + wal_checkpoint"| R2S["Cloudflare R2: State DB"]
+    CR -->|"Concurrency 1 + jitter"| WS["WhoScored.com"]
+    WS -->|"Validated payload"| R2B["Cloudflare R2: Bronze Raw JSON"]
+    CR -->|"Parse + compact"| R2G["Cloudflare R2: Silver & Gold Parquet"]
+    R2G -->|"httpfs, $0 egress"| LDK["Local DuckDB (Laptop)"]
+    R2G -.->|"Optional sync"| MD["MotherDuck Lite (Free Tier)"]
+          </div>
+        </div>
+        <p class="figure-caption">
+          Figure 9. Stateless $0 cloud component architecture backed by Cloudflare R2.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Layer</th>
+              <th>Service</th>
+              <th>2026 free-tier allowance</th>
+              <th>Monthly usage</th>
+              <th>Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Object storage</td>
+              <td>Cloudflare R2 Standard</td>
+              <td>10 GB-mo, 1M Class A, 10M Class B, free egress</td>
+              <td class="num">1.5 GB, 5k W, 10k R</td>
+              <td class="num">$0.00</td>
+            </tr>
+            <tr>
+              <td>Compute A</td>
+              <td>Google Cloud Run Jobs</td>
+              <td>240k vCPU-s, 450k GiB-s/mo</td>
+              <td class="num">30k vCPU-s, 60k GiB-s</td>
+              <td class="num">$0.00</td>
+            </tr>
+            <tr>
+              <td>Compute B</td>
+              <td>GitHub Actions private repo</td>
+              <td>2,000 Linux min ($12 credit)</td>
+              <td class="num">500 Linux min</td>
+              <td class="num">$0.00</td>
+            </tr>
+            <tr>
+              <td>Cloud OLAP (opt.)</td>
+              <td>MotherDuck Lite</td>
+              <td>10 GB, 10 Pulse hrs/mo</td>
+              <td class="num">0.2 GB, 1.5 Pulse hrs</td>
+              <td class="num">$0.00</td>
+            </tr>
+            <tr>
+              <td>Zero-lock-in OLAP</td>
+              <td>Local DuckDB over R2</td>
+              <td>Unlimited local compute via httpfs</td>
+              <td class="num">Full scans, $0 egress</td>
+              <td class="num">$0.00</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-caption">
+          Table 2. 2026 free-tier budget verification against 500 monthly runtime minutes and 1.5 GB annual storage.
+        </p>
+      </div>
+
+      <ul>
+        <li><strong>Datacenter IP blocking.</strong> Cloud ASN blocks trigger anti-bot walls faster than residential ISPs. If blocked, run a hybrid split: fetch locally to R2 and parse in the cloud. If 24/7 cloud scraping is required, block images and media in Chromium to stay under 1 MB/page (0.5 GB/month, about $2 to $4/month on pay-as-you-go residential proxies).</li>
+        <li><strong>Oracle Cloud Always Free reclamation.</strong> Oracle's 2 OCPU / 12 GB Arm VM is free, but Oracle reclaims Always Free instances if 95th-percentile CPU and network stay below 20% for 7 days unless upgraded to Pay-As-You-Go inside free limits.</li>
+        <li><strong>MotherDuck pricing cliff.</strong> MotherDuck jumps from $0 Lite to $250/month Business. Keep canonical Parquet in Cloudflare R2 so local DuckDB reads it free forever.</li>
+        <li><strong>Stateless SQLite WAL rule.</strong> Always run <code>PRAGMA wal_checkpoint(TRUNCATE)</code> before uploading <code>scraper_state.db</code> to R2 so WAL frames fold cleanly into one file.</li>
+      </ul>
+    </section>
+
+    <!-- § 5. Architecture decision records (ADRs) -->
+    <section class="chapter" id="sec-5">
+      <h2><span class="sec-num">&sect; 5</span>Architecture decision records (ADRs)</h2>
+      <p>
+        Each locked design choice below maps to the rejected alternative and the foundational data engineering concept that justifies it.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Locked decision</th>
+              <th>Rejected alternative</th>
+              <th>Concept applied</th>
+              <th>Locking reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">ADR-01</td>
+              <td>Single worker (concurrency 1) + 2 to 5s jitter</td>
+              <td>Parallel browser pool</td>
+              <td>Origin rate-limit compliance and request pacing</td>
+              <td>One page triggers dozens of sub-requests; parallel workers cause bans while saving under 5 min.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-02</td>
+              <td>Per-match <code>scrape_jobs</code> table keyed by <code>match_id</code></td>
+              <td>Single high-water mark</td>
+              <td>Entity-level state tracking and finite state machine</td>
+              <td>Postponed games finish out of order; a watermark skips them.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-03</td>
+              <td><code>scrape_jobs</code> current table + append-only <code>scrape_job_events</code> in SQLite WAL</td>
+              <td>SCD Type 2 on <code>scrape_jobs</code> + CDC</td>
+              <td>Operational event logging vs dimensional modeling</td>
+              <td>Preserves 1-row-per-match primary key and records full history in one atomic transaction.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-04</td>
+              <td>DuckDB <code>ATTACH READ_ONLY</code> or monotonic <code>event_id</code> pull</td>
+              <td>Trigger or log-based CDC</td>
+              <td>Pull-based incremental extraction</td>
+              <td>SQLite has no native log CDC; direct reads move immutable events with zero broker overhead.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-05</td>
+              <td>Write <code>.tmp</code>, <code>fsync</code>, <code>os.replace</code>, then checkpoint</td>
+              <td>Direct write or in-memory parse</td>
+              <td>Raw landing layer, schema-on-read, atomic file writes</td>
+              <td>Prevents truncated files and lets parser fixes re-run locally without re-scraping.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-06</td>
+              <td>Commit DuckDB <code>EXCLUDED</code> upserts before marking SQLite <code>parsed</code></td>
+              <td>Two-phase commit or additive updates</td>
+              <td>Idempotent writes and crash-safe write ordering</td>
+              <td>SQLite and DuckDB cannot share a transaction; idempotent upserts first make retries safe.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-07</td>
+              <td>Append dated rows per scrape for standings</td>
+              <td>Overwrite standings in place</td>
+              <td>Historical snapshotting and source mutability alignment</td>
+              <td>WhoScored overwrites tables; appending dated rows preserves mid-season rank history.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-08</td>
+              <td>Defer live matches via <code>next_check_at</code></td>
+              <td>Blocking <code>sleep</code> loop</td>
+              <td>Non-blocking scheduling</td>
+              <td>Prevents one match in stoppage time from blocking 15 finished matches behind it.</td>
+            </tr>
+            <tr>
+              <td class="num">ADR-09</td>
+              <td>Cloudflare R2 + Cloud Run Jobs / GitHub Actions</td>
+              <td>AWS S3 + EC2 + RDS</td>
+              <td>Separation of compute and storage, zero-egress lakehouse</td>
+              <td>Keeps fixed monthly cost at $0 and eliminates laptop query egress fees.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-caption">
+          Table 3. Architecture decision records locking V1 local and cloud choices.
+        </p>
+      </div>
+    </section>
+
+    <!-- § 6. Core SQL schema and transactional patterns -->
+    <section class="chapter" id="sec-6">
+      <h2><span class="sec-num">&sect; 6</span>Core SQL schema and transactional patterns</h2>
+      <p>
+        The two listings below implement atomic state transitions in SQLite WAL and idempotent analytical upserts with read-only operational reporting in DuckDB.
+      </p>
+
+      <div class="code-listing">
+        <p class="code-listing-title">Listing 1. SQLite WAL schema and atomic BEGIN IMMEDIATE transition</p>
+        <pre>PRAGMA journal_mode = WAL;
+
+CREATE TABLE scrape_jobs (
+    match_id      INTEGER PRIMARY KEY,
+    kickoff_time  TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    attempts      INTEGER NOT NULL DEFAULT 0,
+    started_at    TEXT,
+    next_check_at TEXT,
+    raw_path      TEXT,
+    last_error    TEXT,
+    updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE scrape_job_events (
+    event_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id      INTEGER NOT NULL,
+    old_status    TEXT,
+    new_status    TEXT NOT NULL,
+    attempt       INTEGER NOT NULL,
+    error_code    TEXT,
+    created_at    TEXT NOT NULL
+);
+
+-- Atomic state update paired with immutable transition event
+BEGIN IMMEDIATE;
+
+UPDATE scrape_jobs
+SET status     = 'fetched',
+    raw_path   = 'raw/match_142.json',
+    last_error = NULL,
+    updated_at = CURRENT_TIMESTAMP
+WHERE match_id = 142;
+
+INSERT INTO scrape_job_events (
+    match_id, old_status, new_status, attempt, error_code, created_at
+)
+VALUES (
+    142, 'in_progress', 'fetched', 2, NULL, CURRENT_TIMESTAMP
+);
+
+COMMIT;</pre>
+      </div>
+
+      <div class="code-listing">
+        <p class="code-listing-title">Listing 2. DuckDB idempotent upsert and read-only SQLite attachment</p>
+        <pre>-- 1. Commit idempotent natural-key upsert BEFORE updating SQLite to parsed
+INSERT INTO player_match_stats (match_id, player_id, shots, xg, xa)
+VALUES (142, 7, 3, 0.42, 0.18)
+ON CONFLICT (match_id, player_id)
+DO UPDATE SET
+    shots = EXCLUDED.shots,
+    xg    = EXCLUDED.xg,
+    xa    = EXCLUDED.xa;
+
+-- 2. Query operational transition history without CDC or SCD Type 2
+ATTACH 'scraper_state.db' AS ops (TYPE sqlite, READ_ONLY);
+
+SELECT error_code, COUNT(*) AS failures
+FROM ops.scrape_job_events
+WHERE error_code IS NOT NULL
+GROUP BY error_code;</pre>
+      </div>
+    </section>
+
+    <!-- § 7. Deferred scope for V2 -->
+    <section class="chapter" id="sec-7">
+      <h2><span class="sec-num">&sect; 7</span>Deferred scope for V2</h2>
+      <p>
+        The following capabilities stay out of scope for V1 until the single-worker pipeline runs cleanly across four consecutive weekends.
+      </p>
+      <ul>
+        <li><strong>48-hour post-match stat revision lookbacks.</strong> Re-scraping completed matches to capture Opta stat adjustments is deferred until base ingestion is stable.</li>
+        <li><strong>Distributed orchestrators.</strong> Airflow, Temporal, and message queues add operational overhead with zero throughput benefit at concurrency 1.</li>
+        <li><strong>Multi-worker fencing tokens.</strong> Worker leases and fencing tokens only apply if scraping expands across multiple proxy IPs and parallel workers.</li>
+      </ul>
+    </section>
+
+    <footer class="doc-footer">
+      <span>WhoScored V1 Data Pipeline Specification</span>
+      <span>Budget: $0 USD / month</span>
+    </footer>
+
+  </main>
+
+  <script>
+    // Paper / Sepia theme toggle
+    function setTheme(mode) {
+      const root = document.documentElement;
+      const btnPaper = document.getElementById('btn-paper');
+      const btnSepia = document.getElementById('btn-sepia');
+
+      if (mode === 'sepia') {
+        root.setAttribute('data-theme', 'sepia');
+        btnSepia.classList.add('active');
+        btnPaper.classList.remove('active');
+      } else {
+        root.removeAttribute('data-theme');
+        btnPaper.classList.add('active');
+        btnSepia.classList.remove('active');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. Initialize Mermaid v11 with strict monochrome e-ink theme
+      if (window.mermaid) {
+        mermaid.initialize({
+          startOnLoad: true,
+          theme: 'base',
+          securityLevel: 'loose',
+          themeVariables: {
+            background: '#F6F4EE',
+            primaryColor: '#EFECE4',
+            primaryBorderColor: '#2B2A27',
+            primaryTextColor: '#1A1A18',
+            lineColor: '#2B2A27',
+            secondaryColor: '#F6F4EE',
+            tertiaryColor: '#E8E4DA',
+            noteBkgColor: '#EFECE4',
+            noteBorderColor: '#2B2A27',
+            noteTextColor: '#1A1A18',
+            actorBkg: '#EFECE4',
+            actorBorder: '#2B2A27',
+            actorTextColor: '#1A1A18',
+            signalColor: '#2B2A27',
+            signalTextColor: '#1A1A18',
+            fontFamily: 'IBM Plex Mono, monospace',
+            fontSize: '13px'
+          }
+        });
+      }
+
+      // 2. Initialize Chart.js v4 monochrome Kindle charts
+      if (window.Chart) {
+        Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+        Chart.defaults.font.size = 11;
+        Chart.defaults.color = '#5A5852';
+
+        const inkDark = '#222220';
+        const inkMid = '#7A7770';
+        const inkLight = '#C8C3B8';
+        const gridColor = '#DED9CC';
+
+        // Chart 1: Annual storage footprint (Horizontal Grouped Bar)
+        const ctxStorage = document.getElementById('storageChart');
+        if (ctxStorage) {
+          new Chart(ctxStorage, {
+            type: 'bar',
+            data: {
+              labels: [
+                'Raw HTML fallback',
+                'Raw JSON payloads',
+                'Parsed DuckDB/Parquet',
+                'Standings snapshots',
+                'SQLite WAL state'
+              ],
+              datasets: [
+                {
+                  label: 'Uncompressed (GB)',
+                  data: [3.75, 1.25, 0.45, 0.015, 0.004],
+                  backgroundColor: inkDark,
+                  borderRadius: 1,
+                  barPercentage: 0.78
+                },
+                {
+                  label: 'Compressed (GB)',
+                  data: [0.75, 0.25, 0.15, 0.005, 0.004],
+                  backgroundColor: inkLight,
+                  borderColor: inkDark,
+                  borderWidth: 1,
+                  borderRadius: 1,
+                  barPercentage: 0.78
+                }
+              ]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 400 },
+              plugins: {
+                legend: {
+                  position: 'top',
+                  align: 'end',
+                  labels: { boxWidth: 12, usePointStyle: false, color: '#1A1A18' }
+                },
+                tooltip: {
+                  backgroundColor: '#1A1A18',
+                  titleColor: '#F6F4EE',
+                  bodyColor: '#F6F4EE',
+                  callbacks: {
+                    label: (ctx) => `${ctx.dataset.label}: ${ctx.raw} GB`
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  beginAtZero: true,
+                  grid: { color: gridColor },
+                  border: { color: inkDark },
+                  title: { display: true, text: 'Gigabytes (GB)', color: '#5A5852' }
+                },
+                y: {
+                  grid: { display: false },
+                  border: { color: inkDark },
+                  ticks: { color: '#1A1A18' }
+                }
+              }
+            }
+          });
+        }
+
+        // Chart 2: Single-worker queue clearance time (Grouped Bar)
+        const ctxThroughput = document.getElementById('throughputChart');
+        if (ctxThroughput) {
+          new Chart(ctxThroughput, {
+            type: 'bar',
+            data: {
+              labels: [
+                'Saturday burst (15)',
+                'Final matchday (25)',
+                'Full Top 5 wknd (48)',
+                'Catch-up backlog (80)'
+              ],
+              datasets: [
+                {
+                  label: 'Nominal (10s/match)',
+                  data: [2.5, 4.2, 8.0, 13.3],
+                  backgroundColor: inkMid,
+                  borderRadius: 1,
+                  barPercentage: 0.75
+                },
+                {
+                  label: 'Conservative (20s/match)',
+                  data: [5.0, 8.3, 16.0, 26.7],
+                  backgroundColor: inkDark,
+                  borderRadius: 1,
+                  barPercentage: 0.75
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 400 },
+              plugins: {
+                legend: {
+                  position: 'top',
+                  align: 'end',
+                  labels: { boxWidth: 12, color: '#1A1A18' }
+                },
+                tooltip: {
+                  backgroundColor: '#1A1A18',
+                  titleColor: '#F6F4EE',
+                  bodyColor: '#F6F4EE',
+                  callbacks: {
+                    label: (ctx) => `${ctx.dataset.label}: ${ctx.raw} min`
+                  }
+                }
+              },
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  grid: { color: gridColor },
+                  border: { color: inkDark },
+                  title: { display: true, text: 'Minutes', color: '#5A5852' }
+                },
+                x: {
+                  grid: { display: false },
+                  border: { color: inkDark },
+                  ticks: { color: '#1A1A18' }
+                }
+              }
+            }
+          });
+        }
+
+        // Chart 3: Monthly usage as % of 2026 free-tier limits (Horizontal Bar)
+        const ctxHeadroom = document.getElementById('headroomChart');
+        if (ctxHeadroom) {
+          new Chart(ctxHeadroom, {
+            type: 'bar',
+            data: {
+              labels: [
+                'R2 Storage (1.5/10 GB)',
+                'R2 Ops (15k/11M)',
+                'Cloud Run CPU (30k/240k)',
+                'Cloud Run Mem (60k/450k)',
+                'GH Actions (500/2000m)',
+                'MotherDuck (1.5/10 hrs)'
+              ],
+              datasets: [
+                {
+                  label: '% of free-tier cap',
+                  data: [15.0, 0.2, 12.5, 13.3, 25.0, 15.0],
+                  backgroundColor: inkDark,
+                  borderRadius: 1,
+                  barThickness: 16
+                }
+              ]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 400 },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: '#1A1A18',
+                  titleColor: '#F6F4EE',
+                  bodyColor: '#F6F4EE',
+                  callbacks: {
+                    label: (ctx) => `Used: ${ctx.raw}% of free cap`
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  beginAtZero: true,
+                  max: 100,
+                  grid: { color: gridColor },
+                  border: { color: inkDark },
+                  title: { display: true, text: '% of 2026 free-tier limit (100% = cap)', color: '#5A5852' }
+                },
+                y: {
+                  grid: { display: false },
+                  border: { color: inkDark },
+                  ticks: { color: '#1A1A18' }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      // 3. GSAP + ScrollTrigger: 2px reading progress bar and calm chapter fades
+      if (window.gsap && window.ScrollTrigger) {
+        gsap.registerPlugin(ScrollTrigger);
+
+        gsap.to('#reading-progress', {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: document.body,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: true
+          }
+        });
+
+        gsap.utils.toArray('section.chapter').forEach((chapter) => {
+          gsap.from(chapter, {
+            opacity: 0,
+            y: 10,
+            duration: 0.4,
+            ease: 'power1.out',
+            clearProps: 'opacity,transform',
+            scrollTrigger: {
+              trigger: chapter,
+              start: 'top 90%',
+              once: true
+            }
+          });
+        });
+      }
+    });
+  </script>
+</body>
+</html>

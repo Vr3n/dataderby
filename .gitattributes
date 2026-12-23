@@ -1,4 +1,3 @@
-# Migration checksums are byte hashes, not text hashes. A SQL file checked out
-# with CRLF on Windows would no longer match the ledger written on a host that
-# used LF. Force one representation for the files migrate() hashes.
+# Keep SQL files byte-identical across Windows/Linux checkouts. This matters
+# for SQL review diffs and for any future checksummed migration ledger.
 *.sql text eol=lf

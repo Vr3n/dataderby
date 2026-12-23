@@ -55,6 +55,16 @@ Namespaces are one honking great idea -- let's do more of those!
 Every implementation ships its documentation in the same commit. This is not
 optional and there is no "small change" exemption for code.
 
+**Strict writing rule:** Every report, research summary, architecture spec,
+README/doc page, and conceptual explanation MUST follow the `clear-prose-flow`
+skill. Organize around how the reader will use the document; state the claim
+before the evidence; shape paragraphs as an uneven U (frame → unpack → show
+evidence → pull back → connect); keep one progression pattern per paragraph;
+put real actors and actions in subjects and verbs; make causes, conditions and
+contrasts explicit; and use short paragraphs, bullets, or numbered steps where
+they improve scanability. Do not ship dense paragraph blobs or generic AI-slop
+prose. Run the skill's five-point revision check before finishing any document.
+
 - **A build phase** gets `docs/reports/pN-<slug>.md`.
 - **A single change that is not a phase** gets `docs/reports/<slug>.md`.
 - **An architectural or hard-to-reverse decision** gets
@@ -120,6 +130,22 @@ The non-negotiables:
   slide at the reference size and look for clipped content.
 - **Link both ways.** A deck that explains a report links to it, and the report
   links back.
+
+## Project Evolution Book
+
+The project is documented as a living documentary for future engineers and
+interview preparation.
+
+- The book lives at `docs/reports/project-evolution.html` (simple language,
+  visuals, timeline, glossary and interview Q&A).
+- **On every meaningful evolution** — new phase, source decision, architecture
+  or schema change, live incident, benchmark, major fix, or a lesson worth
+  telling in an interview — update `docs/reports/project-evolution.html` in the
+  same change (timeline, what changed, evidence/numbers, lessons, and interview
+  questions/answers if useful).
+- Keep it self-contained/offline (inline CSS/JS/SVG only; no CDN or external
+  assets), and keep its numbers consistent with the detailed reports.
+- Link the book from `README.md` and `docs/reports/README.md`.
 
 ## Quality Gates
 

@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>WhoScored V1 Phase 0 Hardening Brief</title>
+<style>
+  :root {
+    --desk: #d8cfbf;
+    --paper: #f5f0e5;
+    --paper-2: #fbf8f1;
+    --ink: #211f1a;
+    --muted: #6d6455;
+    --rule: #d5c9b5;
+    --rule-strong: #8f816c;
+    --accent: #7a4f2a;
+    --accent-soft: #efe2c8;
+    --good: #496244;
+    --good-soft: #e4ecdf;
+    --warn: #87591d;
+    --warn-soft: #f3e8d2;
+    --bad: #8a382b;
+    --bad-soft: #f3dfd9;
+    --shadow: 0 20px 55px rgba(44, 34, 20, .18);
+    --font-scale: 1;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+
+  html[data-theme="night"] {
+    --desk: #11100e;
+    --paper: #1c1a16;
+    --paper-2: #24211c;
+    --ink: #e9e2d3;
+    --muted: #aaa08e;
+    --rule: #39342b;
+    --rule-strong: #776d5d;
+    --accent: #d4aa70;
+    --accent-soft: #332a1f;
+    --good: #9dbb95;
+    --good-soft: #243022;
+    --warn: #d4a45e;
+    --warn-soft: #352c1e;
+    --bad: #e09a8b;
+    --bad-soft: #38241f;
+    --shadow: 0 20px 55px rgba(0, 0, 0, .5);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; animation: none !important; }
+  }
+
+  body {
+    margin: 0;
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: calc(18px * var(--font-scale));
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  a:hover { text-decoration-thickness: 2px; }
+  button { font: inherit; }
+
+  .skip-link {
+    position: absolute;
+    left: -999px;
+    top: 8px;
+    z-index: 100;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 8px 12px;
+    border: 1px solid var(--ink);
+  }
+  .skip-link:focus { left: 8px; }
+
+  /* 3px top reading progress bar */
+  .progress-track {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: transparent;
+    z-index: 30;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+  }
+
+  /* Sticky minimal topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px clamp(14px, 4vw, 34px);
+    background: color-mix(in srgb, var(--paper) 93%, transparent);
+    border-bottom: 1px solid var(--rule);
+    backdrop-filter: blur(8px);
+    font-family: var(--sans);
+    font-size: .78rem;
+    letter-spacing: .04em;
+  }
+
+  .topbar-title {
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .controls button,
+  .action-btn {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    padding: 4px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: .74rem;
+    letter-spacing: .04em;
+  }
+
+  .controls button:hover,
+  .action-btn:hover {
+    background: var(--accent-soft);
+  }
+
+  .controls button:focus-visible,
+  .action-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .action-btn.primary {
+    border-color: var(--ink);
+    background: var(--paper-2);
+    font-weight: 600;
+  }
+
+  .action-btn.copied {
+    border-color: var(--good);
+    background: var(--good-soft);
+    color: var(--good);
+  }
+
+  /* Centered 820px book column */
+  .book {
+    max-width: 820px;
+    margin: 26px auto 70px;
+    padding: clamp(26px, 6vw, 70px) clamp(20px, 7vw, 78px) 80px;
+    background:
+      radial-gradient(circle at 18% 12%, rgba(255, 255, 255, .35), transparent 36%),
+      radial-gradient(circle at 82% 88%, rgba(120, 95, 60, .06), transparent 40%),
+      var(--paper);
+    border: 1px solid var(--rule);
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+
+  html[data-theme="night"] .book {
+    background:
+      radial-gradient(circle at 18% 12%, rgba(255, 255, 255, .03), transparent 36%),
+      var(--paper);
+  }
+
+  /* Cover page */
+  .cover {
+    min-height: 76vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-bottom: 32px;
+  }
+
+  .kicker {
+    font-family: var(--sans);
+    text-transform: uppercase;
+    letter-spacing: .2em;
+    font-size: .72rem;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+
+  h1 {
+    font-size: clamp(2.1rem, 6.5vw, 3.4rem);
+    line-height: 1.05;
+    font-weight: 600;
+    letter-spacing: -.025em;
+    margin: 0 0 18px;
+    text-wrap: balance;
+  }
+
+  .subtitle {
+    font-size: 1.14rem;
+    color: var(--muted);
+    max-width: 38em;
+    margin: 0 0 26px;
+  }
+
+  .stamp {
+    display: inline-block;
+    align-self: flex-start;
+    border: 1.5px solid var(--ink);
+    padding: 7px 12px;
+    font-family: var(--sans);
+    font-size: .72rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    transform: rotate(-1.2deg);
+    margin: 4px 0 28px;
+    background: var(--paper-2);
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    margin-top: 16px;
+    font-family: var(--sans);
+    font-size: .8rem;
+  }
+
+  .meta-grid div {
+    padding: 10px 12px 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .meta-grid div:nth-last-child(-n+2) {
+    border-bottom: 0;
+  }
+
+  .meta-label {
+    display: block;
+    color: var(--muted);
+    font-size: .65rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  /* Table of Contents */
+  .contents {
+    border-top: 2px solid var(--ink);
+    border-bottom: 2px solid var(--ink);
+    padding: 20px 0 26px;
+    margin: 34px 0 10px;
+  }
+
+  .contents h2 {
+    font-size: 1.35rem;
+    margin: 0 0 12px;
+  }
+
+  .toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-family: var(--sans);
+    font-size: .86rem;
+  }
+
+  .toc-list li {
+    border-bottom: 1px dotted var(--rule-strong);
+  }
+
+  .toc-list a {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    text-decoration: none;
+    color: var(--ink);
+  }
+
+  .toc-list a:hover { color: var(--accent); }
+
+  .toc-list .toc-num {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Chapters and typography */
+  .chapter { padding-top: 56px; }
+
+  .chapter-head {
+    border-top: 2px solid var(--ink);
+    padding-top: 13px;
+    margin-bottom: 22px;
+  }
+
+  .chapter-num {
+    font-family: var(--sans);
+    font-size: .68rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 5px;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 3.8vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -.015em;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  h3 {
+    font-size: 1.12rem;
+    line-height: 1.28;
+    margin: 26px 0 9px;
+    font-weight: 600;
+  }
+
+  p { margin: 0 0 1em; }
+  ul, ol { margin: 0 0 1em; padding-left: 1.35em; }
+  li { margin-bottom: .42em; }
+
+  .lede { font-size: 1.05rem; }
+
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 14px 17px;
+    margin: 18px 0;
+    font-size: .94rem;
+  }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+  .callout.good { border-left-color: var(--good); background: var(--good-soft); }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+  .card {
+    border: 1px solid var(--rule);
+    background: var(--paper-2);
+    padding: 15px 17px;
+    margin: 18px 0;
+  }
+  .card h3 { margin-top: 0; font-size: 1.02rem; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 16px 0 22px;
+    border: 1px solid var(--rule);
+    background: var(--paper-2);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--sans);
+    font-size: .79rem;
+    line-height: 1.45;
+  }
+
+  caption {
+    caption-side: top;
+    text-align: left;
+    padding: 9px 11px;
+    color: var(--muted);
+    font-size: .69rem;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  th {
+    font-size: .68rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--paper) 65%, transparent);
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+
+  /* Code */
+  code {
+    font-family: var(--mono);
+    font-size: .83em;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: .75rem;
+    line-height: 1.52;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--rule-strong);
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 12px 0 20px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  pre code { background: transparent; padding: 0; font-size: inherit; }
+
+  /* Status badges */
+  .badge {
+    display: inline-block;
+    font-family: var(--sans);
+    font-size: .62rem;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+  .badge.must { color: var(--bad); background: var(--bad-soft); }
+  .badge.promoted { color: var(--warn); background: var(--warn-soft); }
+  .badge.ok { color: var(--good); background: var(--good-soft); }
+
+  /* Work item cards */
+  .work-item {
+    border: 1px solid var(--rule);
+    background: var(--paper-2);
+    padding: 16px 18px;
+    margin: 16px 0 20px;
+  }
+
+  .work-item h3 {
+    margin: 0 0 8px;
+    font-size: 1.06rem;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+
+  .work-meta {
+    font-family: var(--sans);
+    font-size: .76rem;
+    color: var(--muted);
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px dotted var(--rule-strong);
+  }
+
+  .work-item p { font-size: .94rem; }
+
+  .work-contract {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dotted var(--rule-strong);
+    font-size: .93rem;
+  }
+
+  /* Inline SVG Figures */
+  figure.diagram-box {
+    margin: 22px 0 28px;
+    padding: 16px 16px 12px;
+    border: 1px solid var(--rule);
+    background: var(--paper-2);
+    break-inside: avoid;
+  }
+
+  figure.diagram-box svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  figcaption {
+    font-family: var(--sans);
+    font-size: .74rem;
+    color: var(--muted);
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* Prompt toolbar */
+  .prompt-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    margin-bottom: 8px;
+    font-family: var(--sans);
+    font-size: .78rem;
+    color: var(--muted);
+  }
+
+  /* Interactive Sign-off Checklist */
+  .checklist-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 14px 0 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    background: var(--paper-2);
+    font-family: var(--sans);
+    font-size: .8rem;
+  }
+
+  .check-counter {
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .signoff-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 24px;
+    font-family: var(--sans);
+    font-size: .85rem;
+  }
+
+  .signoff-list li {
+    margin: 0;
+    border-bottom: 1px dotted var(--rule-strong);
+  }
+
+  .signoff-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 4px;
+    cursor: pointer;
+  }
+
+  .signoff-label input[type="checkbox"] {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .signoff-label.is-checked .signoff-text {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .footer {
+    margin-top: 52px;
+    border-top: 2px solid var(--ink);
+    padding-top: 18px;
+    font-family: var(--sans);
+    font-size: .76rem;
+    color: var(--muted);
+  }
+  .footer p { margin-bottom: .5em; }
+
+  @media (max-width: 620px) {
+    .book {
+      margin: 0;
+      border-left: 0;
+      border-right: 0;
+      box-shadow: none;
+    }
+    .meta-grid { grid-template-columns: 1fr; }
+    .meta-grid div:nth-last-child(-n+2) { border-bottom: 1px solid var(--rule); }
+    .meta-grid div:last-child { border-bottom: 0; }
+    .topbar-title { display: none; }
+    .topbar { justify-content: flex-end; }
+  }
+
+  @media print {
+    body { background: #fff; font-size: 10.5pt; }
+    .topbar, .progress-track, .no-print { display: none !important; }
+    .book {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+      background: #fff;
+    }
+    .cover { min-height: auto; page-break-after: always; }
+    .contents { page-break-after: always; }
+    .chapter { page-break-before: always; padding-top: 0; }
+    a { color: #000; text-decoration: none; }
+    .work-item, .callout, .card, .table-wrap, figure.diagram-box { break-inside: avoid; }
+    .table-wrap { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to brief</a>
+<div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+
+<header class="topbar no-print">
+  <span class="topbar-title">WhoScored V1 · Phase 0 Hardening Brief</span>
+  <div class="controls" role="group" aria-label="Reading controls">
+    <button type="button" id="font-dec" aria-label="Decrease text size">A-</button>
+    <button type="button" id="font-inc" aria-label="Increase text size">A+</button>
+    <button type="button" id="theme-toggle" aria-label="Toggle night reading mode">Night</button>
+    <button type="button" id="print-btn" aria-label="Print document">Print</button>
+  </div>
+</header>
+
+<main class="book" id="main">
+
+  <!-- Cover Page -->
+  <section class="cover" id="cover">
+    <p class="kicker">Phase 0 Implementation Brief · Offline v0.1 Hardening</p>
+    <h1>WhoScored V1 Phase 0 Task Brief</h1>
+    <p class="subtitle">Exact correctness fixes, locked owner decisions, fault-injection tests, and a ready-to-paste coding-agent specification to close Swarm 4 findings before wiring the live Patchright fetcher.</p>
+    <div class="stamp">Phase 0 gate · offline core only</div>
+    <div class="meta-grid">
+      <div><span class="meta-label">Prepared for</span>Project owner / coding agent</div>
+      <div><span class="meta-label">Date</span>22 December 2026</div>
+      <div><span class="meta-label">Target baseline</span>Post-reset v0.1 local-only tree</div>
+      <div><span class="meta-label">Scope boundary</span>F1 to F4, promoted H3 and H4, SQLite lock hardening</div>
+      <div><span class="meta-label">Explicit non-goal</span>No live Patchright fetch or cloud code</div>
+      <div><span class="meta-label">Exit gate</span>ruff, mypy, pytest, lock check green</div>
+    </div>
+  </section>
+
+  <!-- Table of Contents -->
+  <section class="contents" id="contents">
+    <h2>Contents</h2>
+    <ol class="toc-list">
+      <li><a href="#ch-01"><span>Locked owner decisions and scope boundary</span><span class="toc-num">01</span></a></li>
+      <li><a href="#ch-02"><span>Phase 0 work items (F1 to F4, H3, H4, operational locks)</span><span class="toc-num">02</span></a></li>
+      <li><a href="#ch-03"><span>Architecture and failure-boundary diagrams</span><span class="toc-num">03</span></a></li>
+      <li><a href="#ch-04"><span>File-by-file change map</span><span class="toc-num">04</span></a></li>
+      <li><a href="#ch-05"><span>Required trap and fault-injection test matrix</span><span class="toc-num">05</span></a></li>
+      <li><a href="#ch-06"><span>Ready-to-paste coding agent prompt</span><span class="toc-num">06</span></a></li>
+      <li><a href="#ch-07"><span>Phase 0 sign-off checklist</span><span class="toc-num">07</span></a></li>
+    </ol>
+  </section>
+
+  <!-- Chapter 01 -->
+  <section class="chapter" id="ch-01">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 01</p>
+      <h2>Locked owner decisions and scope boundary</h2>
+    </div>
+    <p class="lede">The current repository is a clean v0.1 offline core. Before connecting a live browser fetcher to WhoScored, Phase 0 closes four must-fix correctness gaps and three promoted operational risks. All five owner decisions below are locked for Phase 0 and Phase 1.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>Locked owner decisions</caption>
+        <thead>
+          <tr><th>Decision</th><th>Locked rule</th><th>Rationale</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. V1 completion gate</strong></td>
+            <td>Tag current tree as v0.1 offline core; require Phase 0 fixes plus live Patchright adapter before real ingestion.</td>
+            <td>Prevents real data from entering DuckDB while zero-row parses and post-commit misclassifications remain possible.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Standings grain</strong></td>
+            <td>Daily latest snapshot keyed on <code>(whoscored_competition_id, whoscored_season_id, snapshot_date, whoscored_team_id)</code>, updated only from validated full-table standings payloads.</td>
+            <td>Matches V1 reporting grain and stops partial match payloads from pruning unrelated league rows.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Bronze content policy</strong></td>
+            <td>Measure real HTML and extracted <code>matchCentreData</code> JSON on one live match in Phase 1; default to gzipped raw HTML if season total stays under 1 GB.</td>
+            <td>Preserves full raw replay evidence inside a modest local disk budget.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Live deferral policy</strong></td>
+            <td>Separate <code>defer_count</code> from retry attempts; cap live deferrals at 24 checks spaced 10 minutes apart (4-hour limit), then mark terminal failed with <code>live_timeout</code>.</td>
+            <td>Stops abandoned or postponed games from polling forever without burning network retry budgets.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Local scheduler</strong></td>
+            <td>Windows Task Scheduler or Ubuntu cron passing explicit <code>--data-dir</code> and guarded by a single-writer OS lock file.</td>
+            <td>Guarantees path independence across working directories and blocks overlapping worker runs.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Explicit non-goals for Phase 0</h3>
+      <ul>
+        <li>Do not implement live Patchright scraping, DOM parsing, or browser context recycling.</li>
+        <li>Do not add cloud object storage (Cloudflare R2), MotherDuck, or remote runner configuration.</li>
+        <li>Do not add new third-party dependencies to <code>pyproject.toml</code> or <code>uv.lock</code>.</li>
+        <li>Do not alter the core local-only architecture (SQLite WAL ops, DuckDB analytics, local Bronze).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Chapter 02 -->
+  <section class="chapter" id="ch-02">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 02</p>
+      <h2>Phase 0 work items</h2>
+    </div>
+    <p>Each item below defines the exact files to modify, the concrete failure mode, the required implementation contract, and the acceptance gate.</p>
+
+    <article class="work-item" id="item-f1">
+      <h3><span class="badge must">Must-fix</span> F1. Strict payload contracts and schema-drift rejection</h3>
+      <p class="work-meta">Target files: <code>src/dataderby/models.py</code>, <code>src/dataderby/pipeline.py</code>, <code>src/dataderby/bronze.py</code></p>
+      <p><strong>Problem.</strong> <code>MatchPayload</code> defaults <code>players</code> and <code>standings</code> to empty lists and uses <code>extra="ignore"</code>. A drifted or empty payload such as <code>{"whoscored_match_id": 142}</code> passes validation, lands in Bronze, writes zero rows to DuckDB, and marks the job <code>parsed</code>.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Set <code>ConfigDict(extra="forbid")</code> on all payload and row models. Add <code>schema_version: Literal[1]</code> to root payload models. Require a non-empty <code>players</code> list on <code>MatchPayload</code> (<code>min_length=1</code>). Validate payloads before Bronze landing and during parse so empty or unknown-field payloads fail fast.</p>
+        <p><strong>Acceptance criteria.</strong> Empty payloads, missing <code>schema_version</code>, and unknown extra fields fail validation before creating Bronze files and never reach <code>parsed</code>.</p>
+      </div>
+    </article>
+
+    <article class="work-item" id="item-f2">
+      <h3><span class="badge must">Must-fix</span> F2. Failure classification, parse retry budget, and post-commit safety</h3>
+      <p class="work-meta">Target files: <code>src/dataderby/pipeline.py</code>, <code>src/dataderby/ops.py</code>, <code>src/dataderby/analytics.py</code>, <code>src/dataderby/settings.py</code></p>
+      <p><strong>Problem.</strong> <code>_parse_and_commit</code> wraps raw read, validation, DuckDB upsert, and <code>ops.mark_parsed</code> in one <code>try</code> block. Any exception calls <code>ops.mark_failed</code>. A transient DuckDB lock becomes terminal failure on attempt 1, and a transient SQLite failure after DuckDB <code>COMMIT</code> mislabels committed data as terminal <code>failed</code>.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Classify failures into permanent data/validation errors versus transient storage/lock/IO errors. Add <code>parse_attempts</code> and <code>max_parse_attempts</code> (default 3) so transient storage errors keep the job in <code>fetched</code> with backoff until the budget is exhausted. Split the <code>try/except</code> boundary between DuckDB <code>COMMIT</code> and <code>ops.mark_parsed</code>: once DuckDB commits, never call <code>ops.mark_failed</code> if SQLite bookkeeping fails; leave the job in <code>fetched</code> so restart re-upserts idempotently and finishes <code>mark_parsed</code>. Wrap DuckDB <code>COMMIT</code> in <code>try/except</code> rollback and preserve the original exception if rollback fails.</p>
+        <p><strong>Acceptance criteria.</strong> Transient parse storage errors retry up to <code>max_parse_attempts</code>. A bookkeeping failure after DuckDB commit leaves the job in <code>fetched</code> and never marks it <code>failed</code>.</p>
+      </div>
+    </article>
+
+    <article class="work-item" id="item-f3">
+      <h3><span class="badge must">Must-fix</span> F3. Supported failed-job requeue path and terminal guards</h3>
+      <p class="work-meta">Target files: <code>src/dataderby/ops.py</code>, <code>src/dataderby/cli.py</code></p>
+      <p><strong>Problem.</strong> <code>enqueue</code> uses <code>ON CONFLICT DO NOTHING</code>, so re-enqueueing a failed job does nothing. Operators must hand-edit SQLite to retry a failed match. In addition, <code>mark_failed</code> allows invalid terminal transitions such as <code>failed -&gt; failed</code>.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Add <code>OpsStore.requeue(whoscored_match_id)</code> and <code>OpsStore.requeue_all_failed()</code>. Transition <code>failed</code> to <code>pending</code>, reset <code>fetch_attempts</code>, <code>parse_attempts</code>, <code>defer_count</code>, <code>next_check_at</code>, and <code>last_error</code>, and append a <code>manual_requeue</code> event inside the same <code>BEGIN IMMEDIATE</code> transaction. Add CLI command <code>requeue</code> supporting specific match IDs and <code>--all-failed</code>. Reject <code>failed -&gt; failed</code> transitions in <code>mark_failed</code>.</p>
+        <p><strong>Acceptance criteria.</strong> Operators can requeue one or all failed jobs from the CLI, the event log records <code>manual_requeue</code>, and duplicate terminal transitions raise an error.</p>
+      </div>
+    </article>
+
+    <article class="work-item" id="item-f4">
+      <h3><span class="badge must">Must-fix</span> F4. UTC kickoff normalization and cwd-independent raw paths</h3>
+      <p class="work-meta">Target files: <code>src/dataderby/timeutil.py</code>, <code>src/dataderby/ops.py</code>, <code>src/dataderby/settings.py</code>, <code>src/dataderby/bronze.py</code>, <code>src/dataderby/pipeline.py</code>, <code>src/dataderby/cli.py</code></p>
+      <p><strong>Problem.</strong> <code>kickoff_time</code> is stored verbatim without parsing, so mixed timezone offsets misorder lexical queries in <code>claim_next_due</code>. <code>raw_path</code> is persisted relative to the current working directory, so scheduled tasks running from another directory fail with <code>raw_missing</code>.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Parse and normalize <code>kickoff_time</code> to fixed-width UTC ISO-8601 (<code>YYYY-MM-DDTHH:MM:SSZ</code>) on enqueue using <code>timeutil.py</code>, rejecting unparseable strings. Resolve <code>settings.data_dir</code> to an absolute <code>Path</code>. Persist <code>raw_path</code> as a POSIX path relative to <code>data_dir</code> (for example <code>bronze/matches/142.json</code>) and resolve it against <code>settings.data_dir</code> on read.</p>
+        <p><strong>Acceptance criteria.</strong> Mixed-offset kickoffs sort in true chronological order. Running <code>process</code> from a different working directory locates and parses <code>fetched</code> Bronze files cleanly.</p>
+      </div>
+    </article>
+
+    <article class="work-item" id="item-h3">
+      <h3><span class="badge promoted">Promoted</span> H3. Separate live deferrals from retry attempts</h3>
+      <p class="work-meta">Target files: <code>sql/001_sqlite_ops.sql</code>, <code>src/dataderby/ops.py</code>, <code>src/dataderby/pipeline.py</code>, <code>src/dataderby/settings.py</code>, <code>src/dataderby/analytics.py</code></p>
+      <p><strong>Problem.</strong> Live <code>still_live</code> deferrals currently increment the shared <code>attempts</code> counter. After five live checks, a match fails permanently on its first real network hiccup. Meanwhile, a permanently delayed match has no deferral ceiling and polls forever.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Replace the single overloaded <code>attempts</code> column with explicit <code>fetch_attempts</code>, <code>parse_attempts</code>, and <code>defer_count</code>. Live <code>still_live</code> responses increment <code>defer_count</code> only and never burn <code>fetch_attempts</code>. Cap live deferrals at <code>max_live_defers = 24</code> (4 hours at 10-minute spacing), transitioning to terminal <code>failed</code> with error code <code>live_timeout</code>. Exclude non-failure operational codes (<code>still_live</code>, <code>stale_lease</code>, <code>manual_requeue</code>) from <code>failure_counts</code> reporting.</p>
+        <p><strong>Acceptance criteria.</strong> Five live deferrals leave <code>fetch_attempts</code> at 0. Reaching the 24th live deferral transitions the job to <code>failed</code> with <code>live_timeout</code>. Operational codes do not inflate failure counts.</p>
+      </div>
+    </article>
+
+    <article class="work-item" id="item-h4">
+      <h3><span class="badge promoted">Promoted</span> H4. Decouple league standings from MatchPayload</h3>
+      <p class="work-meta">Target files: <code>src/dataderby/models.py</code>, <code>src/dataderby/analytics.py</code>, <code>src/dataderby/pipeline.py</code>, <code>src/dataderby/cli.py</code></p>
+      <p><strong>Problem.</strong> <code>AnalyticsStore</code> deletes a standings day-slice before inserting rows from <code>MatchPayload</code>. If a match payload carries partial team standings, it wipes the rest of that day's league table. On WhoScored, match stats and standings live on separate pages.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Remove <code>standings</code> from <code>MatchPayload</code> so match parses touch only <code>player_match_stats</code>. Create a standalone <code>StandingsPayload</code> model (<code>extra="forbid"</code>, <code>schema_version: Literal[1]</code>, <code>whoscored_competition_id</code>, <code>whoscored_season_id</code>, <code>snapshot_date</code>, and a non-empty complete <code>rows</code> list with minimum-row completeness validation). Run scoped delete-before-insert on <code>standings_snapshots</code> only for validated full-table <code>StandingsPayload</code> inputs.</p>
+        <p><strong>Acceptance criteria.</strong> Match parses never delete or modify <code>standings_snapshots</code>. Partial standings payloads fail validation before touching DuckDB.</p>
+      </div>
+    </article>
+
+    <article class="work-item" id="item-ops1">
+      <h3><span class="badge promoted">Promoted</span> OPS-1. SQLite busy_timeout, single-writer process lock, and CLI exit codes</h3>
+      <p class="work-meta">Target files: <code>src/dataderby/ops.py</code>, <code>src/dataderby/cli.py</code>, <code>src/dataderby/pipeline.py</code></p>
+      <p><strong>Problem.</strong> Concurrent read-only DuckDB queries can hit SQLite lock errors without a busy timeout. Overlapping scheduled runs rely accidentally on DuckDB's file lock. CLI <code>process</code> exits 0 even when jobs fail terminally, and <code>status</code> hides failed job IDs and errors.</p>
+      <div class="work-contract">
+        <p><strong>Implementation contract.</strong> Set <code>PRAGMA busy_timeout = 5000</code> and <code>PRAGMA foreign_keys = ON</code> on every SQLite connection. Add an explicit OS file lock (<code>data_dir / ".worker.lock"</code>) around <code>process</code> execution so overlapping runs exit cleanly with a clear lock message. Return a non-zero exit code from <code>process</code> when any job fails terminally. Include failed job IDs and <code>last_error</code> details in <code>status</code> JSON output.</p>
+        <p><strong>Acceptance criteria.</strong> A second concurrent <code>process</code> run exits cleanly without touching DuckDB. Terminal failures produce a non-zero exit code and appear in <code>status</code> output.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- Chapter 03 -->
+  <section class="chapter" id="ch-03">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 03</p>
+      <h2>Architecture and failure-boundary diagrams</h2>
+    </div>
+    <p>The three inline diagrams below lock the Phase 0 state machine, the split post-commit crash boundary, and the decoupled match versus standings storage paths.</p>
+
+    <!-- Figure 1: State Machine -->
+    <figure class="diagram-box">
+      <svg viewBox="0 0 740 310" role="img" aria-label="Phase 0 match state machine diagram">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)"/>
+          </marker>
+          <marker id="arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)"/>
+          </marker>
+          <marker id="arr-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+
+        <!-- States -->
+        <rect x="26" y="105" width="110" height="44" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="81" y="132" text-anchor="middle" font-family="var(--mono)" font-size="13" fill="var(--ink)">pending</text>
+
+        <rect x="196" y="105" width="128" height="44" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="260" y="132" text-anchor="middle" font-family="var(--mono)" font-size="13" fill="var(--ink)">in_progress</text>
+
+        <rect x="394" y="105" width="116" height="44" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="452" y="132" text-anchor="middle" font-family="var(--mono)" font-size="13" fill="var(--ink)">fetched</text>
+
+        <rect x="580" y="105" width="124" height="44" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.8"/>
+        <text x="642" y="132" text-anchor="middle" font-family="var(--mono)" font-size="13" font-weight="600" fill="var(--good)">parsed</text>
+
+        <rect x="300" y="232" width="132" height="44" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.8"/>
+        <text x="366" y="259" text-anchor="middle" font-family="var(--mono)" font-size="13" font-weight="600" fill="var(--bad)">failed</text>
+
+        <!-- Main forward arrows -->
+        <line x1="136" y1="127" x2="194" y2="127" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#arr)"/>
+        <text x="165" y="119" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">claim</text>
+
+        <line x1="324" y1="127" x2="392" y2="127" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#arr)"/>
+        <text x="358" y="119" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">atomic land</text>
+
+        <line x1="510" y1="127" x2="578" y2="127" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#arr)"/>
+        <text x="544" y="119" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">upsert ok</text>
+
+        <!-- Top loop: in_progress -> pending (defer_count < 24 / retry / stale_lease) -->
+        <path d="M 250 105 C 250 42, 91 42, 91 103" fill="none" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+        <text x="170" y="34" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">still_live (defer_count &lt; 24)</text>
+        <text x="170" y="48" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">retryable fetch / stale_lease &gt; 10m</text>
+
+        <!-- Top self-loop: fetched -> fetched (transient parse retry) -->
+        <path d="M 432 105 C 432 48, 492 48, 492 103" fill="none" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#arr-acc)"/>
+        <text x="488" y="34" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--accent)">transient storage err</text>
+        <text x="488" y="48" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--accent)">parse_attempts &lt; 3 or post-commit err</text>
+
+        <!-- Down to failed from in_progress -->
+        <path d="M 260 149 L 260 200 L 322 230" fill="none" stroke="var(--bad)" stroke-width="1.4" marker-end="url(#arr-bad)"/>
+        <text x="206" y="185" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--bad)">defer_count &gt;= 24</text>
+        <text x="206" y="198" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--bad)">(live_timeout) or max fetch</text>
+
+        <!-- Down to failed from fetched -->
+        <path d="M 452 149 L 452 200 L 410 230" fill="none" stroke="var(--bad)" stroke-width="1.4" marker-end="url(#arr-bad)"/>
+        <text x="530" y="185" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--bad)">validation drift or</text>
+        <text x="530" y="198" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--bad)">parse_attempts &gt;= 3</text>
+
+        <!-- Requeue arc: failed -> pending -->
+        <path d="M 300 254 L 81 254 L 81 151" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr-acc)"/>
+        <text x="180" y="274" text-anchor="middle" font-family="var(--sans)" font-size="11" font-weight="600" fill="var(--accent)">manual_requeue (resets counters)</text>
+      </svg>
+      <figcaption>Figure 1. Phase 0 match state machine showing separated <code>defer_count</code>, <code>parse_attempts</code> retry loop on <code>fetched</code>, and <code>manual_requeue</code> recovery from <code>failed</code>.</figcaption>
+    </figure>
+
+    <!-- Figure 2: Post-commit crash boundary sequence -->
+    <figure class="diagram-box">
+      <svg viewBox="0 0 740 315" role="img" aria-label="Post-commit crash boundary sequence diagram">
+        <defs>
+          <marker id="s-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)"/>
+          </marker>
+          <marker id="s-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)"/>
+          </marker>
+          <marker id="s-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--good)"/>
+          </marker>
+        </defs>
+
+        <!-- Lifelines -->
+        <rect x="30" y="14" width="110" height="32" rx="3" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text x="85" y="34" text-anchor="middle" font-family="var(--mono)" font-size="12" fill="var(--ink)">Worker</text>
+        <line x1="85" y1="46" x2="85" y2="296" stroke="var(--rule-strong)" stroke-dasharray="4,4"/>
+
+        <rect x="210" y="14" width="110" height="32" rx="3" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text x="265" y="34" text-anchor="middle" font-family="var(--mono)" font-size="12" fill="var(--ink)">Bronze</text>
+        <line x1="265" y1="46" x2="265" y2="296" stroke="var(--rule-strong)" stroke-dasharray="4,4"/>
+
+        <rect x="395" y="14" width="120" height="32" rx="3" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text x="455" y="34" text-anchor="middle" font-family="var(--mono)" font-size="12" fill="var(--ink)">DuckDB</text>
+        <line x1="455" y1="46" x2="455" y2="296" stroke="var(--rule-strong)" stroke-dasharray="4,4"/>
+
+        <rect x="585" y="14" width="125" height="32" rx="3" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text x="647" y="34" text-anchor="middle" font-family="var(--mono)" font-size="12" fill="var(--ink)">SQLite Ops</text>
+        <line x1="647" y1="46" x2="647" y2="296" stroke="var(--rule-strong)" stroke-dasharray="4,4"/>
+
+        <!-- Step 1: Read verified raw -->
+        <line x1="85" y1="74" x2="263" y2="74" stroke="var(--ink)" stroke-width="1.3" marker-end="url(#s-arr)"/>
+        <text x="174" y="68" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--ink)">1. Read + SHA-256 verify</text>
+
+        <!-- Step 2: DuckDB BEGIN / Upsert / COMMIT -->
+        <line x1="85" y1="108" x2="453" y2="108" stroke="var(--ink)" stroke-width="1.3" marker-end="url(#s-arr)"/>
+        <text x="270" y="102" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--ink)">2. BEGIN, upsert player_match_stats, COMMIT</text>
+
+        <!-- Commit boundary divider -->
+        <line x1="20" y1="130" x2="720" y2="130" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="6,3"/>
+        <rect x="235" y="120" width="270" height="20" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
+        <text x="370" y="134" text-anchor="middle" font-family="var(--sans)" font-size="10.5" font-weight="600" fill="var(--accent)">SPLIT TRY/EXCEPT BOUNDARY (DUCKDB COMMITTED)</text>
+
+        <!-- Old unsafe path -->
+        <rect x="28" y="150" width="684" height="58" rx="3" fill="var(--bad-soft)" fill-opacity="0.55" stroke="var(--bad)" stroke-width="1"/>
+        <text x="40" y="166" font-family="var(--sans)" font-size="10.5" font-weight="600" fill="var(--bad)">Old v0.1 behavior (unsafe):</text>
+        <line x1="85" y1="184" x2="645" y2="184" stroke="var(--bad)" stroke-width="1.3" marker-end="url(#s-bad)"/>
+        <text x="365" y="178" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--bad)">mark_parsed() raises lock error -&gt; except calls mark_failed() on committed data</text>
+
+        <!-- Phase 0 safe path -->
+        <rect x="28" y="218" width="684" height="68" rx="3" fill="var(--good-soft)" fill-opacity="0.6" stroke="var(--good)" stroke-width="1"/>
+        <text x="40" y="234" font-family="var(--sans)" font-size="10.5" font-weight="600" fill="var(--good)">Phase 0 behavior (safe):</text>
+        <line x1="85" y1="252" x2="645" y2="252" stroke="var(--good)" stroke-width="1.3" marker-end="url(#s-good)"/>
+        <text x="365" y="246" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--good)">3. mark_parsed() raises -&gt; DO NOT call mark_failed(); keep status = fetched</text>
+        <text x="365" y="274" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--ink)">Next worker run claims fetched -&gt; idempotent DuckDB re-upsert -&gt; mark_parsed() succeeds</text>
+      </svg>
+      <figcaption>Figure 2. Post-commit crash boundary sequence comparing the old single try-block against the Phase 0 split boundary.</figcaption>
+    </figure>
+
+    <!-- Figure 3: Decoupled payload and storage boundary -->
+    <figure class="diagram-box">
+      <svg viewBox="0 0 740 215" role="img" aria-label="Decoupled payload and storage boundary diagram">
+        <defs>
+          <marker id="d-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)"/>
+          </marker>
+        </defs>
+
+        <!-- Match lane -->
+        <rect x="20" y="20" width="185" height="64" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4"/>
+        <text x="112" y="42" text-anchor="middle" font-family="var(--mono)" font-size="12" font-weight="600" fill="var(--ink)">MatchPayload</text>
+        <text x="112" y="58" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">extra="forbid", v=1</text>
+        <text x="112" y="72" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">players min_length=1</text>
+
+        <line x1="205" y1="52" x2="275" y2="52" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#d-arr)"/>
+
+        <rect x="277" y="26" width="170" height="52" rx="4" fill="var(--paper)" stroke="var(--rule-strong)" stroke-width="1.3"/>
+        <text x="362" y="48" text-anchor="middle" font-family="var(--sans)" font-size="11" font-weight="600" fill="var(--ink)">Match Parser</text>
+        <text x="362" y="64" text-anchor="middle" font-family="var(--sans)" font-size="10" fill="var(--muted)">Never touches standings</text>
+
+        <line x1="447" y1="52" x2="517" y2="52" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#d-arr)"/>
+
+        <rect x="519" y="20" width="200" height="64" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5"/>
+        <text x="619" y="44" text-anchor="middle" font-family="var(--mono)" font-size="12" font-weight="600" fill="var(--good)">player_match_stats</text>
+        <text x="619" y="62" text-anchor="middle" font-family="var(--sans)" font-size="10" fill="var(--ink)">Scoped overwrite per match_id</text>
+
+        <!-- Separator -->
+        <line x1="20" y1="106" x2="720" y2="106" stroke="var(--rule)" stroke-dasharray="4,4"/>
+
+        <!-- Standings lane -->
+        <rect x="20" y="128" width="185" height="68" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4"/>
+        <text x="112" y="150" text-anchor="middle" font-family="var(--mono)" font-size="12" font-weight="600" fill="var(--ink)">StandingsPayload</text>
+        <text x="112" y="166" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">extra="forbid", v=1</text>
+        <text x="112" y="180" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">full-table completeness check</text>
+
+        <line x1="205" y1="162" x2="275" y2="162" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#d-arr)"/>
+
+        <rect x="277" y="136" width="170" height="52" rx="4" fill="var(--paper)" stroke="var(--rule-strong)" stroke-width="1.3"/>
+        <text x="362" y="158" text-anchor="middle" font-family="var(--sans)" font-size="11" font-weight="600" fill="var(--ink)">Standings Parser</text>
+        <text x="362" y="174" text-anchor="middle" font-family="var(--sans)" font-size="10" fill="var(--muted)">Rejects partial tables</text>
+
+        <line x1="447" y1="162" x2="517" y2="162" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#d-arr)"/>
+
+        <rect x="519" y="128" width="200" height="68" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>
+        <text x="619" y="152" text-anchor="middle" font-family="var(--mono)" font-size="12" font-weight="600" fill="var(--accent)">standings_snapshots</text>
+        <text x="619" y="170" text-anchor="middle" font-family="var(--sans)" font-size="10" fill="var(--ink)">Daily latest per comp/season/date</text>
+      </svg>
+      <figcaption>Figure 3. Decoupled payload and storage boundaries isolating match-level player stats from full-table league standings.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Chapter 04 -->
+  <section class="chapter" id="ch-04">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 04</p>
+      <h2>File-by-file change map</h2>
+    </div>
+    <p>Every Phase 0 change maps cleanly to the existing module boundaries without introducing new layers or external packages.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>Phase 0 repository change map</caption>
+        <thead>
+          <tr><th>File</th><th>Exact changes</th><th>Items</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>sql/001_sqlite_ops.sql</code></td>
+            <td>Replace <code>attempts</code> with <code>fetch_attempts</code>, <code>parse_attempts</code>, and <code>defer_count</code> (all default 0).</td>
+            <td>H3, F2</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/models.py</code></td>
+            <td>Set <code>extra="forbid"</code> on all models; add <code>schema_version: Literal[1]</code>; enforce <code>players</code> <code>min_length=1</code>; remove <code>standings</code> from <code>MatchPayload</code>; add standalone <code>StandingsPayload</code> with full-table completeness validation.</td>
+            <td>F1, H4</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/timeutil.py</code></td>
+            <td>Expose strict UTC parser/formatter returning fixed-width <code>YYYY-MM-DDTHH:MM:SSZ</code> and raising <code>ValueError</code> on invalid timestamps.</td>
+            <td>F4</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/settings.py</code></td>
+            <td>Resolve <code>data_dir</code> to absolute <code>Path</code>; add <code>max_parse_attempts = 3</code> and <code>max_live_defers = 24</code>; add <code>worker_lock_path</code> helper.</td>
+            <td>F2, F4, H3, OPS-1</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/ops.py</code></td>
+            <td>Set <code>PRAGMA busy_timeout = 5000</code> and <code>PRAGMA foreign_keys = ON</code>; normalize <code>kickoff_time</code> on enqueue; separate fetch/parse/defer counters; cap live deferrals with <code>live_timeout</code>; add <code>requeue</code> and <code>requeue_all_failed</code> with <code>manual_requeue</code> event; reject <code>failed -&gt; failed</code>.</td>
+            <td>F2, F3, F4, H3, OPS-1</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/bronze.py</code></td>
+            <td>Validate strict payload contract before landing; return POSIX path relative to <code>data_dir</code>; resolve relative <code>raw_path</code> against <code>data_dir</code> on read.</td>
+            <td>F1, F4</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/analytics.py</code></td>
+            <td>Split match upsert from standalone full-table standings upsert; wrap DuckDB <code>COMMIT</code> in try/except rollback preserving original exception; exclude <code>still_live</code>, <code>stale_lease</code>, and <code>manual_requeue</code> from <code>failure_counts</code>.</td>
+            <td>F2, H3, H4</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/pipeline.py</code></td>
+            <td>Classify permanent validation errors vs transient storage errors; retry transient parse errors up to <code>max_parse_attempts</code>; split DuckDB commit and <code>ops.mark_parsed</code> so post-commit bookkeeping errors keep status <code>fetched</code>; add OS file lock around <code>run_due</code> / <code>process_one</code>.</td>
+            <td>F1, F2, F4, H3, H4, OPS-1</td>
+          </tr>
+          <tr>
+            <td><code>src/dataderby/cli.py</code></td>
+            <td>Add <code>requeue</code> subcommand (match IDs and <code>--all-failed</code>); return non-zero exit code from <code>process</code> on terminal failures or lock contention; include failed job IDs and <code>last_error</code> in <code>status</code> JSON output.</td>
+            <td>F3, F4, H4, OPS-1</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Chapter 05 -->
+  <section class="chapter" id="ch-05">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 05</p>
+      <h2>Required trap and fault-injection test matrix</h2>
+    </div>
+    <p>Every fix requires targeted trap or fault-injection tests so regressions fail loudly in CI.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>New pytest cases required for Phase 0 sign-off</caption>
+        <thead>
+          <tr><th>Test file</th><th>Trap / fault scenario</th><th>Pinned assertion</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>tests/test_models.py</code></td>
+            <td>Empty <code>players</code> list, unknown extra field, missing or wrong <code>schema_version</code></td>
+            <td><code>MatchPayload</code> raises <code>ValidationError</code> on all three traps.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_models.py</code></td>
+            <td>Partial <code>StandingsPayload</code> (below minimum table rows) or extra fields</td>
+            <td><code>StandingsPayload</code> raises <code>ValidationError</code> before analytics runs.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_ops.py</code></td>
+            <td><code>requeue</code> on terminal <code>failed</code> job; <code>mark_failed</code> on already-failed job</td>
+            <td><code>requeue</code> moves to <code>pending</code>, resets counters, logs <code>manual_requeue</code>; <code>failed -&gt; failed</code> raises.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_ops.py</code></td>
+            <td>Mixed timezone <code>kickoff_time</code> strings on enqueue</td>
+            <td>Stored as fixed-width UTC and claimed in true chronological order; invalid string raises.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_ops.py</code></td>
+            <td>5 live deferrals followed by fetch error; 24th live deferral</td>
+            <td>5 deferrals leave <code>fetch_attempts == 0</code>; 24th deferral marks <code>failed</code> with <code>live_timeout</code>.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_analytics.py</code></td>
+            <td>DuckDB <code>COMMIT</code> raises exception; match upsert alongside existing standings</td>
+            <td>Rollback executes and original exception propagates; match upsert never alters <code>standings_snapshots</code>.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_analytics.py</code></td>
+            <td><code>failure_counts</code> query over events containing <code>still_live</code>, <code>stale_lease</code>, <code>manual_requeue</code></td>
+            <td>Operational codes are excluded from failure counts.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_pipeline_local.py</code></td>
+            <td>Post-commit <code>ops.mark_parsed</code> raises transient error</td>
+            <td>DuckDB rows remain committed, job stays <code>fetched</code> (never <code>failed</code>), next run completes <code>parsed</code> idempotently.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_pipeline_local.py</code></td>
+            <td>Transient DuckDB lock on parse attempt 1, succeeds on attempt 2</td>
+            <td><code>parse_attempts</code> increments, job remains <code>fetched</code>, attempt 2 succeeds.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_pipeline_local.py</code></td>
+            <td>Process <code>fetched</code> job after changing current working directory (<code>monkeypatch.chdir</code>)</td>
+            <td>Relative POSIX <code>raw_path</code> resolves against <code>settings.data_dir</code> and parses cleanly.</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_cli_local.py</code></td>
+            <td>Concurrent <code>process</code> run while <code>.worker.lock</code> is held; terminal failure during <code>process</code></td>
+            <td>Concurrent run exits cleanly with lock notice; terminal failure exits non-zero; <code>status</code> JSON includes failed IDs and <code>last_error</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Chapter 06 -->
+  <section class="chapter" id="ch-06">
+    <div class="chapter-head">
+      <p class="chapter-num">Chapter 06</p>
+      <h2>Ready-to-paste coding agent prompt</h2>
+    </div>
+    <p>Copy the prompt below directly into Claude Code, Codex, or OpenCode to execute Phase 0 against the post-reset v0.1 repository.</p>
+
+    <div class="prompt-toolbar no-print">
+      <span>Markdown specification for coding agent</span>
+      <button type="button" class="action-btn primary" id="copy-prompt-btn">Copy agent prompt</button>
+    </div>
+
+    <pre><code id="agent-prompt"># Phase 0 Hardening Task: WhoScored V1 Local-Only Pipeline
+
+## Baseline
+You are working on the post-reset v0.1 local-only repository:
+- Operational state: SQLite WAL (`sql/001_sqlite_ops.sql`, `src/dataderby/ops.py`)
+- Raw landing: Local Bronze (`src/dataderby/bronze.py`)
+- Analytics: DuckDB (`sql/002_duckdb_analytics.sql`, `src/dataderby/analytics.py`)
+- Orchestration &amp; contracts: `src/dataderby/pipeline.py`, `src/dataderby/models.py`, `src/dataderby/settings.py`, `src/dataderby/timeutil.py`, `src/dataderby/cli.py`
+
+## Objective
+Close all Phase 0 correctness and operational hardening items (F1 to F4, H3, H4, OPS-1) before the live Patchright fetcher is built.
+
+## Explicit Non-Goals
+- Do NOT implement live Patchright scraping, browser lifecycle, or scheduler OS scripts.
+- Do NOT add cloud code (Cloudflare R2, MotherDuck, Cloud Run).
+- Do NOT add new third-party dependencies to `pyproject.toml` or `uv.lock`.
+
+## Requirements
+
+### F1: Strict payload contracts and schema-drift rejection
+- Files: `src/dataderby/models.py`, `src/dataderby/pipeline.py`, `src/dataderby/bronze.py`
+- Set `ConfigDict(extra="forbid")` on all payload and row models.
+- Add `schema_version: Literal[1]` to root payload models.
+- Require `players` on `MatchPayload` to be non-empty (`min_length=1`).
+- Validate payloads before Bronze landing and during parse so empty or unknown-field payloads fail fast and never reach `parsed`.
+
+### F2: Failure classification, parse retry budget, and post-commit safety
+- Files: `src/dataderby/pipeline.py`, `src/dataderby/ops.py`, `src/dataderby/analytics.py`, `src/dataderby/settings.py`
+- Separate permanent data/validation errors from transient storage/lock/IO errors.
+- Add `parse_attempts` and `max_parse_attempts = 3` in settings. Transient storage errors keep the job in `fetched` with backoff until `max_parse_attempts` is exhausted.
+- Split the `try/except` around DuckDB `COMMIT` and `ops.mark_parsed`: once DuckDB commits, NEVER call `ops.mark_failed` if SQLite bookkeeping fails. Leave the job in `fetched` so restart re-upserts idempotently and finishes `mark_parsed`.
+- Wrap DuckDB `COMMIT` in `try/except` rollback and preserve the original exception if rollback fails.
+
+### F3: Supported failed-job requeue path and terminal guards
+- Files: `src/dataderby/ops.py`, `src/dataderby/cli.py`
+- Add `OpsStore.requeue(whoscored_match_id)` and `OpsStore.requeue_all_failed()`.
+- Transition `failed` to `pending`, reset `fetch_attempts`, `parse_attempts`, `defer_count`, `next_check_at`, and `last_error`, and append a `manual_requeue` event inside one `BEGIN IMMEDIATE` transaction.
+- Add CLI command `requeue` supporting specific match IDs and `--all-failed`.
+- Reject invalid terminal transitions such as `failed -&gt; failed` in `mark_failed`.
+
+### F4: UTC kickoff normalization and cwd-independent raw paths
+- Files: `src/dataderby/timeutil.py`, `src/dataderby/ops.py`, `src/dataderby/settings.py`, `src/dataderby/bronze.py`, `src/dataderby/pipeline.py`, `src/dataderby/cli.py`
+- Parse and normalize `kickoff_time` to fixed-width UTC ISO-8601 (`YYYY-MM-DDTHH:MM:SSZ`) on enqueue using `timeutil.py`, rejecting unparseable strings.
+- Resolve `settings.data_dir` to an absolute `Path`.
+- Persist `raw_path` as a POSIX path relative to `data_dir` (e.g. `bronze/matches/142.json`) and resolve against `settings.data_dir` on read so scheduled tasks from any cwd or OS always find Bronze files.
+
+### H3: Separate live deferrals from retry attempts
+- Files: `sql/001_sqlite_ops.sql`, `src/dataderby/ops.py`, `src/dataderby/pipeline.py`, `src/dataderby/settings.py`, `src/dataderby/analytics.py`
+- Replace single `attempts` column with `fetch_attempts`, `parse_attempts`, and `defer_count`.
+- Live `still_live` responses increment `defer_count` only and never burn `fetch_attempts`.
+- Cap live deferrals at `max_live_defers = 24` (4 hours at 10-minute spacing), transitioning to terminal `failed` with error code `live_timeout`.
+- Exclude `still_live`, `stale_lease`, and `manual_requeue` from `failure_counts` reporting.
+
+### H4: Decouple league standings from MatchPayload
+- Files: `src/dataderby/models.py`, `src/dataderby/analytics.py`, `src/dataderby/pipeline.py`, `src/dataderby/cli.py`
+- Remove `standings` from `MatchPayload` so match parses never touch `standings_snapshots`.
+- Add standalone `StandingsPayload` (`extra="forbid"`, `schema_version: Literal[1]`, `whoscored_competition_id`, `whoscored_season_id`, `snapshot_date`, non-empty complete `rows` with minimum-row completeness validation).
+- Execute scoped delete-before-insert on `standings_snapshots` only for validated full-table `StandingsPayload` inputs.
+
+### OPS-1: SQLite busy_timeout, single-writer process lock, and CLI exit codes
+- Files: `src/dataderby/ops.py`, `src/dataderby/cli.py`, `src/dataderby/pipeline.py`
+- Set `PRAGMA busy_timeout = 5000` and `PRAGMA foreign_keys = ON` on every SQLite connection.
+- Add an explicit OS file lock (`data_dir / ".worker.lock"`) around `process` execution so overlapping runs exit cleanly with a clear status.
+- Return non-zero exit codes from `process` when any job fails terminally.
+- Include failed job IDs and `last_error` details in `status` JSON output.
+
+## Required Tests
+Add targeted trap and fault-injection tests covering:
+1. Empty `players`, unknown extra field, and invalid `schema_version` rejected on `MatchPayload`.
+2. Partial `StandingsPayload` rejected; match parse never modifies `standings_snapshots`.
+3. DuckDB commit failure triggers rollback and preserves original exception.
+4. Post-commit `ops.mark_parsed` failure keeps job in `fetched` (never `failed`) and recovers idempotently on restart.
+5. Transient parse storage error retries and succeeds on attempt 2.
+6. `requeue` moves `failed` to `pending`, resets counters, and logs `manual_requeue`; `failed -&gt; failed` raises.
+7. Mixed timezone `kickoff_time` inputs normalize to UTC and order chronologically.
+8. Running `process` from a different working directory resolves relative POSIX `raw_path` against `settings.data_dir`.
+9. Five live deferrals do not burn `fetch_attempts`; 24th live deferral marks `failed` with `live_timeout`.
+10. `failure_counts` excludes `still_live`, `stale_lease`, and `manual_requeue`.
+11. Concurrent `process` run exits cleanly when `.worker.lock` is held; terminal failure exits non-zero; `status` JSON lists failed IDs and `last_error`.
+
+## Verification Gates
+Run all commands below and ensure every gate passes cleanly:

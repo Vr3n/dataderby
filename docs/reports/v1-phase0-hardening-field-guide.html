@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>WhoScored V1 Phase 0 — Visual Implementation Field Guide</title>
+<style>
+  :root {
+    --desk: #d9d0c0;
+    --paper: #f6f1e6;
+    --paper-2: #fcf9f2;
+    --ink: #211f1a;
+    --muted: #6b6254;
+    --rule: #d5c9b5;
+    --rule-strong: #8c7e69;
+    --accent: #7a4f2a;
+    --accent-2: #3f6b63;
+    --accent-3: #5d6f4a;
+    --accent-4: #53687e;
+    --bad: #8a382b;
+    --bad-soft: #f3dfd9;
+    --warn: #87591d;
+    --warn-soft: #f3e8d2;
+    --good: #496244;
+    --good-soft: #e4ecdf;
+    --accent-soft: #efe2c8;
+    --shadow: 0 18px 48px rgba(44, 34, 20, .17);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  html[data-theme="night"] {
+    --desk: #11100e;
+    --paper: #1c1a16;
+    --paper-2: #24211c;
+    --ink: #e9e2d3;
+    --muted: #aaa08e;
+    --rule: #39342b;
+    --rule-strong: #776d5d;
+    --accent: #d4aa70;
+    --accent-2: #8fc2b6;
+    --accent-3: #a9bd8f;
+    --accent-4: #9db7d2;
+    --bad: #e09a8b;
+    --bad-soft: #38241f;
+    --warn: #d4a45e;
+    --warn-soft: #352c1e;
+    --good: #9dbb95;
+    --good-soft: #243022;
+    --accent-soft: #332a1f;
+    --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+  html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
+  body {
+    margin: 0; background: var(--desk); color: var(--ink);
+    font-family: var(--serif); font-size: 16px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .skip-link { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--paper); color: var(--ink); padding: 8px 12px; border: 1px solid var(--ink); }
+  .skip-link:focus { left: 8px; }
+  .progress-track { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 40; }
+  .progress-bar { height: 100%; width: 0; background: var(--accent-2); transform-origin: left; }
+  .topbar {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px clamp(12px, 4vw, 30px); background: color-mix(in srgb, var(--paper) 93%, transparent);
+    border-bottom: 1px solid var(--rule); backdrop-filter: blur(8px);
+    font-family: var(--sans); font-size: .74rem; letter-spacing: .03em;
+  }
+  .topbar-title { text-transform: uppercase; letter-spacing: .13em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .controls button {
+    background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); padding: 4px 9px; border-radius: 3px;
+    cursor: pointer; font-size: .71rem; transition: transform 160ms var(--ease-out), background-color 160ms ease;
+  }
+  .controls button:active { transform: scale(0.97); }
+  .controls button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .controls button:hover { background: var(--accent-soft); }
+  }
+  .book {
+    max-width: 900px; margin: 22px auto 64px; padding: clamp(22px, 5.5vw, 56px) clamp(16px, 6vw, 64px) 68px;
+    background: radial-gradient(circle at 15% 10%, rgba(255,255,255,.32), transparent 36%), var(--paper);
+    border: 1px solid var(--rule); box-shadow: var(--shadow);
+  }
+  html[data-theme="night"] .book { background: var(--paper); }
+  .cover { padding: 16px 0 24px; border-bottom: 2px solid var(--ink); }
+  .kicker { font-family: var(--sans); text-transform: uppercase; letter-spacing: .2em; font-size: .68rem; color: var(--accent-2); margin: 0 0 10px; }
+  h1 { font-size: clamp(1.9rem, 6vw, 3rem); line-height: 1.03; letter-spacing: -.025em; margin: 0 0 12px; font-weight: 600; }
+  .subtitle { font-size: 1.04rem; color: var(--muted); max-width: 44em; margin: 0 0 16px; }
+  .stat-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; font-family: var(--sans); }
+  .stat {
+    border: 1px solid var(--rule-strong); background: var(--paper-2); padding: 6px 10px; border-radius: 4px;
+    display: flex; flex-direction: column; min-width: 92px;
+  }
+  .stat strong { font-size: 1.05rem; color: var(--accent-2); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .stat span { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .hint { font-family: var(--sans); font-size: .78rem; color: var(--muted); margin: 10px 0 0; }
+  .chapter { padding-top: 42px; }
+  .chapter-head { border-top: 2px solid var(--ink); padding-top: 10px; margin-bottom: 14px; }
+  .chapter-num { font-family: var(--sans); font-size: .64rem; letter-spacing: .17em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 3px; }
+  h2 { font-size: clamp(1.4rem, 3.8vw, 1.85rem); line-height: 1.12; letter-spacing: -.015em; margin: 0; font-weight: 600; }
+  h3 { font-size: 1.05rem; line-height: 1.25; margin: 0 0 4px; font-weight: 600; }
+  h4 { font-family: var(--sans); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px; color: var(--muted); }
+  p { margin: 0 0 .8em; }
+  ul, ol { margin: 0 0 .8em; padding-left: 1.25em; }
+  li { margin-bottom: .25em; }
+  code { font-family: var(--mono); font-size: .82em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 4px; border-radius: 2px; }
+  pre { font-family: var(--mono); font-size: .72rem; line-height: 1.5; background: var(--paper-2); border: 1px solid var(--rule); border-left: 3px solid var(--rule-strong); padding: 10px 12px; overflow-x: auto; margin: 8px 0 12px; white-space: pre-wrap; }
+  pre code { background: transparent; padding: 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+  .card { border: 1px solid var(--rule); background: var(--paper-2); padding: 11px 13px; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .mini { font-family: var(--sans); font-size: .74rem; color: var(--muted); }
+  .badge { display: inline-block; font-family: var(--sans); font-size: .59rem; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; border-radius: 2px; white-space: nowrap; }
+  .badge.must { color: var(--bad); background: var(--bad-soft); }
+  .badge.ok { color: var(--good); background: var(--good-soft); }
+  .badge.note { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+  .badge.warn { color: var(--warn); background: var(--warn-soft); }
+  .callout { border-left: 3px solid var(--accent-2); background: var(--accent-soft); padding: 10px 13px; margin: 12px 0; font-size: .88rem; }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout.good { border-left-color: var(--good); background: var(--good-soft); }
+  .callout p:last-child { margin-bottom: 0; }
+  .fix-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+  .fix-card {
+    appearance: none; text-align: left; border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
+    padding: 10px; border-radius: 5px; cursor: pointer; font-family: var(--sans); line-height: 1.3;
+    transition: transform 180ms var(--ease-out), border-color 180ms ease, background-color 180ms ease;
+  }
+  .fix-card:active { transform: scale(0.97); }
+  .fix-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .fix-card:hover { border-color: var(--accent-2); transform: translateY(-2px); }
+  }
+  .fix-card .f-id { display: block; font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); }
+  .fix-card .f-title { display: block; font-size: .8rem; font-weight: 700; margin: 2px 0 5px; }
+  .fix-card .f-change { display: block; font-size: .68rem; color: var(--muted); }
+  .fix-card .f-consequence { display: block; font-size: .68rem; margin-top: 6px; color: var(--good); }
+  .fix-card .f-consequence::before { content: "→ "; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 14px 0 0; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
+  .tab {
+    appearance: none; border: 1px solid var(--rule-strong); background: var(--paper-2); color: var(--ink);
+    padding: 6px 9px; border-radius: 4px; cursor: pointer; font-family: var(--sans); font-size: .72rem;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+  }
+  .tab:active { transform: scale(0.97); }
+  .tab[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .tab:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .tab:hover:not([aria-selected="true"]) { background: var(--accent-soft); }
+  }
+  .panel { padding: 14px 0 4px; }
+  .panel[hidden] { display: none; }
+  .panel.enter { animation: panelIn 200ms var(--ease-out) both; }
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .demo-head { margin-bottom: 10px; }
+  .demo-sub { font-family: var(--sans); font-size: .78rem; color: var(--muted); margin: 2px 0 0; }
+  .sim-stage {
+    border: 1px solid var(--rule); background: var(--paper-2); padding: 12px; margin: 8px 0 10px;
+  }
+  .sim-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .sim-controls button, .action-btn {
+    appearance: none; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink);
+    padding: 6px 9px; border-radius: 4px; cursor: pointer; font-family: var(--sans); font-size: .72rem;
+    transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+  }
+  .sim-controls button:active, .action-btn:active { transform: scale(0.97); }
+  .sim-controls button:focus-visible, .action-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .sim-controls button[disabled] { opacity: .45; cursor: not-allowed; }
+  @media (hover: hover) and (pointer: fine) {
+    .sim-controls button:hover:not([disabled]), .action-btn:hover:not([disabled]) { background: var(--accent-soft); }
+  }
+  .sim-flow { display: grid; grid-template-columns: 1.1fr auto .8fr auto 1.1fr; gap: 8px; align-items: center; }
+  .sim-arrow { color: var(--rule-strong); font-family: var(--sans); text-align: center; font-size: 1.05rem; }
+  .sim-card { border: 1px solid var(--rule); background: var(--paper); padding: 9px 10px; border-radius: 4px; font-family: var(--sans); font-size: .73rem; min-height: 78px; }
+  .sim-card .s-label { display: block; font-size: .58rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .sim-card.payload { border-left: 3px solid var(--accent-4); }
+  .sim-gate { border: 1.5px solid var(--rule-strong); background: var(--paper); padding: 10px; border-radius: 4px; text-align: center; font-family: var(--sans); font-size: .72rem; transition: border-color 180ms ease, background-color 180ms ease; }
+  .sim-gate .gate-label { display: block; font-size: .58rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .sim-gate .gate-state { display: block; font-weight: 700; margin-top: 3px; }
+  .sim-gate.accept { border-color: var(--good); background: var(--good-soft); }
+  .sim-gate.reject { border-color: var(--bad); background: var(--bad-soft); }
+  .sim-card.result { border-left: 3px solid var(--rule-strong); }
+  .sim-card.result.accept { border-left-color: var(--good); background: var(--good-soft); }
+  .sim-card.result.reject { border-left-color: var(--bad); background: var(--bad-soft); }
+  .sim-card.pulse { animation: pulseIn 300ms var(--ease-out) both; }
+  @keyframes pulseIn {
+    from { opacity: 0; transform: scale(.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .split-outcome { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .outcome-lane { border: 1px solid var(--rule); background: var(--paper); padding: 9px 10px; border-radius: 4px; font-family: var(--sans); font-size: .73rem; opacity: .55; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+  .outcome-lane.active { opacity: 1; transform: translateY(0); }
+  .outcome-lane .ol-head { display: flex; justify-content: space-between; gap: 8px; font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .outcome-lane.old { border-left: 3px solid var(--bad); }
+  .outcome-lane.new { border-left: 3px solid var(--good); }
+  .outcome-lane.new.bad { border-left-color: var(--warn); }
+  .step-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .step {
+    border: 1px solid var(--rule); background: var(--paper); padding: 8px; border-radius: 4px; font-family: var(--sans); font-size: .7rem;
+    opacity: .45; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out), border-color 180ms ease, background-color 180ms ease;
+  }
+  .step .step-n { display: block; font-size: .58rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .step.done { opacity: 1; border-color: var(--good); background: var(--good-soft); }
+  .step.fail { opacity: 1; border-color: var(--bad); background: var(--bad-soft); }
+  .step.active { opacity: 1; transform: translateY(-2px); border-color: var(--accent-2); }
+  .boundary-line { border-top: 2px dashed var(--accent-2); margin: 8px 0 10px; padding-top: 4px; font-family: var(--sans); font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); }
+  .requeue-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .job-card { border: 1px solid var(--rule); background: var(--paper); padding: 10px; border-radius: 4px; flex: 1 1 320px; font-family: var(--sans); font-size: .74rem; }
+  .status-pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-family: var(--sans); font-size: .68rem; font-weight: 700; border: 1px solid currentColor; transition: background-color 220ms ease, color 220ms ease, transform 220ms var(--ease-out); }
+  .status-pill.failed { color: var(--bad); background: var(--bad-soft); }
+  .status-pill.pending { color: var(--warn); background: var(--warn-soft); }
+  .status-pill.fetched { color: var(--accent-2); background: var(--accent-soft); }
+  .status-pill.parsed { color: var(--good); background: var(--good-soft); }
+  .counter-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip { font-family: var(--sans); font-size: .68rem; border: 1px solid var(--rule); background: var(--paper-2); padding: 3px 6px; border-radius: 3px; }
+  .chip b { color: var(--accent-2); }
+  .event-log { display: flex; flex-wrap: wrap; gap: 5px; min-height: 28px; margin-top: 8px; }
+  .event-chip { font-family: var(--mono); font-size: .66rem; border: 1px solid var(--rule-strong); background: var(--paper); padding: 3px 6px; border-radius: 3px; animation: pulseIn 240ms var(--ease-out) both; }
+  .event-chip.err { border-color: var(--bad); color: var(--bad); background: var(--bad-soft); }
+  .time-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .time-col { border: 1px solid var(--rule); background: var(--paper); padding: 9px; border-radius: 4px; font-family: var(--sans); font-size: .72rem; }
+  .time-item { border: 1px solid var(--rule); background: var(--paper-2); padding: 5px 7px; margin: 5px 0; border-radius: 3px; opacity: 0; transform: translateY(5px); transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+  .time-item.show { opacity: 1; transform: translateY(0); }
+  .path-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+  .folder { border: 1px solid var(--rule); background: var(--paper); padding: 9px; border-radius: 4px; font-family: var(--mono); font-size: .7rem; }
+  .folder .f-root { color: var(--muted); }
+  .folder .f-rel { color: var(--accent-2); font-weight: 700; }
+  .cwd-buttons { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+  .cwd-btn { appearance: none; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink); padding: 4px 7px; border-radius: 3px; font-family: var(--sans); font-size: .68rem; cursor: pointer; transition: transform 150ms var(--ease-out), background-color 150ms ease; }
+  .cwd-btn:active { transform: scale(0.97); }
+  .cwd-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .gauge-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gauge-card { border: 1px solid var(--rule); background: var(--paper); padding: 10px; border-radius: 4px; font-family: var(--sans); }
+  .gauge-card label { display: block; font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .gauge-card strong { display: block; font-size: 1.45rem; color: var(--accent-2); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .gauge { height: 10px; border: 1px solid var(--rule); background: var(--paper-2); margin-top: 5px; overflow: hidden; }
+  .gauge span { display: block; height: 100%; width: 100%; background: var(--accent-2); transform: scaleX(0); transform-origin: left; transition: transform 300ms var(--ease-out); }
+  .gauge.defer span { background: var(--warn); }
+  .status-line { font-family: var(--sans); font-size: .76rem; margin-top: 8px; padding: 7px 9px; border: 1px solid var(--rule); background: var(--paper); border-radius: 4px; }
+  .status-line.fail { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .dual-lane { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
+  .lane { border: 1px solid var(--rule); background: var(--paper); padding: 10px; border-radius: 4px; }
+  .dot-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--rule-strong); background: var(--accent-soft); display: grid; place-items: center; font-family: var(--sans); font-size: .52rem; transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out), background-color 200ms ease, border-color 200ms ease; }
+  .dot.wiped { opacity: .16; transform: scale(.82); border-color: var(--bad); background: var(--bad-soft); }
+  .dot.updated { background: var(--good-soft); border-color: var(--good); transform: scale(1.08); }
+  .lane-note { font-family: var(--sans); font-size: .68rem; color: var(--muted); margin-top: 6px; min-height: 2.6em; }
+  .lock-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+  .worker-card { border: 1.5px solid var(--rule-strong); background: var(--paper); padding: 10px; border-radius: 4px; font-family: var(--sans); font-size: .74rem; transition: transform 260ms var(--ease-out), border-color 200ms ease, opacity 220ms ease; }
+  .worker-card.held { border-color: var(--good); background: var(--good-soft); }
+  .worker-card.blocked { border-color: var(--bad); background: var(--bad-soft); transform: translateX(10px); }
+  .worker-card .w-title { font-weight: 700; display: block; margin-bottom: 2px; }
+  .lock-pill { grid-column: 1 / -1; justify-self: start; border: 1px dashed var(--rule-strong); padding: 4px 8px; border-radius: 999px; font-family: var(--mono); font-size: .68rem; color: var(--muted); }
+  .cli-out { background: var(--paper); border: 1px solid var(--rule); border-left: 3px solid var(--accent-2); padding: 9px 10px; font-family: var(--mono); font-size: .68rem; white-space: pre-wrap; min-height: 60px; margin: 8px 0 0; }
+  .wave-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+  .wave { border: 1px solid var(--rule); background: var(--paper-2); padding: 10px; border-radius: 4px; position: relative; overflow: hidden; }
+  .wave .w-num { font-family: var(--sans); font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); }
+  .wave h3 { font-size: .86rem; margin: 2px 0 4px; }
+  .wave p { font-size: .74rem; margin: 0; color: var(--muted); }
+  .wave::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent-2); transform: scaleX(0); transform-origin: left; transition: transform 400ms var(--ease-out); }
+  .wave.lit::after { transform: scaleX(1); }
+  .file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+  .file-card { border: 1px solid var(--rule); background: var(--paper-2); padding: 9px 10px; border-radius: 4px; }
+  .file-card code { display: block; font-size: .7rem; margin-bottom: 5px; background: transparent; padding: 0; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { font-family: var(--sans); font-size: .58rem; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--rule-strong); padding: 2px 5px; border-radius: 2px; color: var(--muted); }
+  .tag.must { color: var(--bad); border-color: var(--bad); }
+  .tag.h { color: var(--warn); border-color: var(--warn); }
+  .test-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+  .test-card { border: 1px solid var(--rule); background: var(--paper-2); padding: 9px 10px; border-radius: 4px; font-family: var(--sans); font-size: .72rem; transition: transform 180ms var(--ease-out), border-color 180ms ease; }
+  @media (hover: hover) and (pointer: fine) {
+    .test-card:hover { transform: translateY(-2px); border-color: var(--accent-2); }
+  }
+  .test-card .t-file { display: block; font-family: var(--mono); font-size: .62rem; color: var(--accent-2); margin-bottom: 3px; }
+  .test-card .t-assert { display: block; color: var(--muted); font-size: .68rem; margin-top: 4px; }
+  details { border: 1px solid var(--rule); background: var(--paper-2); padding: 8px 10px; margin: 8px 0; }
+  summary { cursor: pointer; font-family: var(--sans); font-size: .78rem; font-weight: 600; }
+  details[open] summary { margin-bottom: 8px; }
+  .checklist { list-style: none; padding-left: 0; font-family: var(--sans); font-size: .78rem; }
+  .checklist li { padding: 5px 0 5px 20px; position: relative; border-bottom: 1px dotted var(--rule); }
+  .checklist li::before { content: "□"; position: absolute; left: 0; top: 4px; color: var(--accent-2); }
+  .footer { margin-top: 40px; border-top: 2px solid var(--ink); padding-top: 14px; font-family: var(--sans); font-size: .72rem; color: var(--muted); }
+  @media (max-width: 720px) {
+    .book { margin: 0; border-left: 0; border-right: 0; box-shadow: none; }
+    .fix-map, .grid-2, .grid-3, .wave-grid, .test-grid, .file-grid, .split-outcome, .time-lanes, .path-demo, .dual-lane, .lock-stage, .step-track, .gauge-row { grid-template-columns: 1fr; }
+    .sim-flow { grid-template-columns: 1fr; }
+    .sim-arrow { transform: rotate(90deg); }
+    .topbar-title { display: none; }
+    .topbar { justify-content: flex-end; }
+  }
+  @media print {
+    body { background: #fff; font-size: 10.5pt; }
+    .topbar, .progress-track, .sim-controls, .no-print { display: none !important; }
+    .book { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: #fff; }
+    .cover { page-break-after: always; }
+    .chapter { page-break-before: always; padding-top: 0; }
+    .panel[hidden] { display: block !important; }
+    a { color: #000; text-decoration: none; }
+    .sim-stage, .card, .callout, .test-card, .file-card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to field guide</a>
+<div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+<header class="topbar no-print">
+  <span class="topbar-title">WhoScored V1 · Phase 0 Visual Field Guide</span>
+  <div class="controls" role="group" aria-label="Reading controls">
+    <button type="button" id="motion-toggle" aria-label="Toggle animations">Motion: On</button>
+    <button type="button" id="theme-toggle" aria-label="Toggle night mode">Night</button>
+  </div>
+</header>
+
+<main class="book" id="main">
+  <section class="cover" id="top">
+    <p class="kicker">Phase 0 Hardening · Visual Implementation Field Guide</p>
+    <h1>Seven Fixes. See Them Work.</h1>
+    <p class="subtitle">A visual workbench for closing F1–F4, H3, H4, and OPS-1 before the live Patchright adapter. Click the tabs and run each worked example to see what changes, why it matters, and how the state looks before and after.</p>
+    <div class="callout warn" style="margin:12px 0 4px"><strong>Owner clarification · 2026-12-22 (updated after Phase 1.0 probe):</strong> we do <strong>not</strong> scrape live matches. First check is <strong>kickoff + 125 min</strong> (90' + 15' HT + 20' buffer). If not full-time, read structured <code>matchCentreData</code> status fields and defer a fixed <strong>10 minutes</strong> up to the cap — never scrape DOM clock strings. H3 below shows this corrected flow.</div>
+    <div class="stat-strip">
+      <div class="stat"><strong>7</strong><span>fixes</span></div>
+      <div class="stat"><strong>11</strong><span>trap tests</span></div>
+      <div class="stat"><strong>6</strong><span>gates</span></div>
+      <div class="stat"><strong>0</strong><span>new deps</span></div>
+    </div>
+    <p class="hint">Post-match only · no live polling · no cloud · offline core only · <a href="../../plans/WhoScored%20V1%20Phase%200%20Hardening%20Brief.html">source brief</a> · <a href="v1-phase1.0-probe.md">Phase 1.0 probe</a></p>
+  </section>
+
+  <section class="chapter" id="map">
+    <div class="chapter-head">
+      <p class="chapter-num">01 · One-screen map</p>
+      <h2>What changes, and what it prevents</h2>
+    </div>
+    <div class="fix-map">
+      <button class="fix-card" type="button" data-jump="f1"><span class="f-id">F1 · Must-fix</span><span class="f-title">Strict contracts</span><span class="f-change">Empty/drifted payloads rejected before Bronze</span><span class="f-consequence">No silent zero-row “parsed”</span></button>
+      <button class="fix-card" type="button" data-jump="f2"><span class="f-id">F2 · Must-fix</span><span class="f-title">Failure boundaries</span><span class="f-change">Transient parse retries; post-commit never fails</span><span class="f-consequence">Committed data stays committed</span></button>
+      <button class="fix-card" type="button" data-jump="f3"><span class="f-id">F3 · Must-fix</span><span class="f-title">Requeue path</span><span class="f-change">failed → pending with manual_requeue event</span><span class="f-consequence">Operators can recover without SQL edits</span></button>
+      <button class="fix-card" type="button" data-jump="f4"><span class="f-id">F4 · Must-fix</span><span class="f-title">UTC + paths</span><span class="f-change">Fixed-width UTC kickoffs; relative POSIX raw paths</span><span class="f-consequence">Correct ordering from any working directory</span></button>
+      <button class="fix-card" type="button" data-jump="h3"><span class="f-id">H3 · Promoted</span><span class="f-title">Post-match schedule</span><span class="f-change">Kickoff +125'; structured status → fixed +10' defer</span><span class="f-consequence">Scrape once ended, not while live</span></button>
+      <button class="fix-card" type="button" data-jump="h4"><span class="f-id">H4 · Promoted</span><span class="f-title">Decouple standings</span><span class="f-change">Match payload touches only player_match_stats</span><span class="f-consequence">Partial match data can’t wipe league table</span></button>
+      <button class="fix-card" type="button" data-jump="ops1"><span class="f-id">OPS-1 · Promoted</span><span class="f-title">Lock + exit codes</span><span class="f-change">Explicit .worker.lock; truthful CLI/status</span><span class="f-consequence">No overlapping writers, failures visible</span></button>
+      <div class="fix-card" style="cursor:default;border-style:dashed"><span class="f-id">Non-goals</span><span class="f-title">Stay offline</span><span class="f-change">No Patchright, no cloud, no new dependencies</span><span class="f-consequence" style="color:var(--muted)">Phase 1 starts after gates pass</span></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="workbench">
+    <div class="chapter-head">
+      <p class="chapter-num">02 · Interactive workbench</p>
+      <h2>Run each fix as a worked example</h2>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Phase 0 fixes">
+      <button class="tab" role="tab" aria-selected="true" aria-controls="panel-f1" id="tab-f1" data-tab="f1">F1 · Contracts</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-f2" id="tab-f2" data-tab="f2">F2 · Failures</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-f3" id="tab-f3" data-tab="f3">F3 · Requeue</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-f4" id="tab-f4" data-tab="f4">F4 · Time &amp; paths</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-h3" id="tab-h3" data-tab="h3">H3 · Post-match</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-h4" id="tab-h4" data-tab="h4">H4 · Standings</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-ops1" id="tab-ops1" data-tab="ops1">OPS-1 · Lock</button>
+    </div>
+
+    <!-- F1 -->
+    <div class="panel enter" id="panel-f1" role="tabpanel" aria-labelledby="tab-f1">
+      <div class="demo-head">
+        <h3>Worked example · a drifted or empty match payload</h3>
+        <p class="demo-sub">Click a payload. Watch whether it passes the validator or gets stopped before Bronze.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="sim-flow" id="f1-flow">
+          <div class="sim-card payload" id="f1-payload"><span class="s-label">Payload</span><code id="f1-payload-code">{"whoscored_match_id": 142, "players": []}</code></div>
+          <div class="sim-arrow" aria-hidden="true">→</div>
+          <div class="sim-gate" id="f1-gate"><span class="gate-label">Pydantic gate</span><span class="gate-state" id="f1-gate-state">waiting</span></div>
+          <div class="sim-arrow" aria-hidden="true">→</div>
+          <div class="sim-card result" id="f1-result"><span class="s-label">Outcome</span><span id="f1-result-text">Choose a payload below.</span></div>
+        </div>
+        <div class="split-outcome">
+          <div class="outcome-lane old" id="f1-old"><div class="ol-head"><span>Old v0.1</span><span>before</span></div><span id="f1-old-text">extra=ignore, empty list allowed</span></div>
+          <div class="outcome-lane new" id="f1-new"><div class="ol-head"><span>Phase 0</span><span>after</span></div><span id="f1-new-text">strict contract, fails before Bronze</span></div>
+        </div>
+      </div>
+      <div class="sim-controls">
+        <button type="button" data-f1="empty">Try empty players</button>
+        <button type="button" data-f1="drift">Try unknown field</button>
+        <button type="button" data-f1="version">Try wrong schema_version</button>
+        <button type="button" data-f1="valid">Try valid payload</button>
+      </div>
+      <div class="mini">Contract: <code>extra="forbid"</code> · <code>schema_version: Literal[1]</code> · <code>players min_length=1</code> · validation before <code>land_raw</code> and again on parse.</div>
+    </div>
+
+    <!-- F2 -->
+    <div class="panel" id="panel-f2" role="tabpanel" aria-labelledby="tab-f2" hidden>
+      <div class="demo-head">
+        <h3>Worked example · DuckDB lock vs post-commit SQLite failure</h3>
+        <p class="demo-sub">Run the parse steps. See the difference between a retryable storage error and a bookkeeping failure after commit.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="step-track" id="f2-steps">
+          <div class="step" data-step="read"><span class="step-n">1 · read</span>Read raw + SHA-256</div>
+          <div class="step" data-step="validate"><span class="step-n">2 · validate</span>Strict MatchPayload</div>
+          <div class="step" data-step="duck"><span class="step-n">3 · DuckDB</span>BEGIN → upsert → COMMIT</div>
+          <div class="step" data-step="mark"><span class="step-n">4 · SQLite</span>mark_parsed</div>
+        </div>
+        <div class="boundary-line">split try/except boundary — once DuckDB commits, never mark failed</div>
+        <div class="split-outcome">
+          <div class="outcome-lane old" id="f2-old"><div class="ol-head"><span>Old v0.1</span><span>unsafe</span></div><span id="f2-old-text">Any exception in one try block → terminal failed.</span></div>
+          <div class="outcome-lane new" id="f2-new"><div class="ol-head"><span>Phase 0</span><span>safe</span></div><span id="f2-new-text">Transient errors retry; post-commit stays fetched.</span></div>
+        </div>
+      </div>
+      <div class="sim-controls">
+        <button type="button" data-f2="transient">Run: transient DuckDB lock</button>
+        <button type="button" data-f2="postcommit">Run: mark_parsed fails after COMMIT</button>
+        <button type="button" id="f2-next" disabled>Run next attempt</button>
+        <button type="button" data-f2="reset">Reset</button>
+      </div>
+      <div class="mini">Settings: <code>max_parse_attempts = 3</code>. Parse errors classified permanent vs transient; DuckDB COMMIT wrapped in try/except rollback preserving the original exception.</div>
+    </div>
+
+    <!-- F3 -->
+    <div class="panel" id="panel-f3" role="tabpanel" aria-labelledby="tab-f3" hidden>
+      <div class="demo-head">
+        <h3>Worked example · recovering a failed match without SQLite edits</h3>
+        <p class="demo-sub">Click “Requeue 142” to reset counters and log the event. Try the invalid terminal transition to see it rejected.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="requeue-row">
+          <div class="job-card" id="f3-job">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>match 142</strong><span class="status-pill failed" id="f3-status">failed</span></div>
+            <div class="counter-chips">
+              <span class="chip">fetch_attempts <b id="f3-fetch">2</b></span>
+              <span class="chip">parse_attempts <b id="f3-parse">3</b></span>
+              <span class="chip">extra_time_checks <b id="f3-defer">0</b></span>
+              <span class="chip">last_error <b id="f3-error">parse_retries_exhausted</b></span>
+            </div>
+          </div>
+        </div>
+        <div class="event-log" id="f3-events"><span class="event-chip">fetched → failed · parse_retries_exhausted</span></div>
+      </div>
+      <div class="sim-controls">
+        <button type="button" id="f3-requeue">Requeue 142</button>
+        <button type="button" id="f3-invalid">Try failed → failed</button>
+        <button type="button" id="f3-reset">Reset</button>
+      </div>
+      <div class="mini">CLI: <code>dataderby requeue --match-id 142</code> or <code>--all-failed</code>. Requeue resets fetch/parse/extra_time counters, <code>next_check_at</code>, <code>last_error</code>, and logs <code>manual_requeue</code> in one transaction.</div>
+    </div>
+
+    <!-- F4 -->
+    <div class="panel" id="panel-f4" role="tabpanel" aria-labelledby="tab-f4" hidden>
+      <div class="demo-head">
+        <h3>Worked example · mixed timezone kickoff and a different working directory</h3>
+        <p class="demo-sub">Normalize the kickoff strings, then switch the working directory to see the relative raw path still resolve.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="time-lanes">
+          <div class="time-col">
+            <h4>Before · raw strings sort wrong</h4>
+            <div class="time-item show">Match A · <code>2026-12-22T15:00:00+05:30</code></div>
+            <div class="time-item show">Match B · <code>2026-12-22T10:00:00Z</code></div>
+            <div class="time-item show">Match C · <code>2026-12-22T11:30:00+01:00</code></div>
+          </div>
+          <div class="time-col">
+            <h4>After · fixed-width UTC</h4>
+            <div class="time-item" id="f4-a">Match B · <code>2026-12-22T10:00:00Z</code> ✓ first</div>
+            <div class="time-item" id="f4-b">Match A · <code>2026-12-22T09:30:00Z</code> ✓ actually first</div>
+            <div class="time-item" id="f4-c">Match C · <code>2026-12-22T10:30:00Z</code> ✓ second</div>
+            <p class="mini" id="f4-order-note" style="margin:6px 0 0">Click normalize to sort chronologically.</p>
+          </div>
+        </div>
+        <div class="path-demo" style="margin-top:10px">
+          <div class="folder">
+            <div class="f-root">data_dir = <span id="f4-datadir">C:\dataderby\data</span></div>
+            <div>raw_path = <span class="f-rel">bronze/whoscored/match_id=142/20261222T120000Z.json</span></div>
+            <div id="f4-resolved" style="color:var(--good)">resolved → C:\dataderby\data\bronze\whoscored\... ✓ found</div>
+          </div>
+          <div>
+            <div class="cwd-buttons" role="group" aria-label="Working directory">
+              <button type="button" class="cwd-btn" data-cwd="repo" aria-pressed="true">cwd: repo root</button>
+              <button type="button" class="cwd-btn" data-cwd="tasks" aria-pressed="false">cwd: C:\Windows\Tasks</button>
+            </div>
+            <p class="mini" id="f4-cwd-note">Raw path is persisted relative to <code>data_dir</code>, not the current working directory.</p>
+          </div>
+        </div>
+      </div>
+      <div class="sim-controls">
+        <button type="button" id="f4-normalize">Normalize kickoffs &amp; sort</button>
+        <button type="button" id="f4-reset">Reset</button>
+      </div>
+      <div class="mini">Fixed-width formatter: <code>YYYY-MM-DDTHH:MM:SSZ</code>. <code>Settings.data_dir</code> resolves to an absolute path; <code>raw_path</code> is POSIX relative; resolution happens on read.</div>
+    </div>
+
+    <!-- H3 -->
+    <div class="panel" id="panel-h3" role="tabpanel" aria-labelledby="tab-h3" hidden>
+      <div class="demo-head">
+        <h3>Worked example · scrape only after full-time; structured status decides the next check</h3>
+        <p class="demo-sub">First check runs at kickoff + 125 min. If <code>matchCentreData</code> status is not full-time, defer a fixed 10 minutes — never scrape DOM clock strings or poll live.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="step-track" id="h3-timeline">
+          <div class="step done" id="h3-step-kick"><span class="step-n">Kickoff</span>12:00 UTC</div>
+          <div class="step done" id="h3-step-expected"><span class="step-n">Expected end</span>90' + 15' HT + 20' buffer = 14:05</div>
+          <div class="step" id="h3-step-check"><span class="step-n">Check 1</span>statusCode != 6 → not full-time</div>
+          <div class="step" id="h3-step-next"><span class="step-n">Next scrape</span>now + fixed 10 min</div>
+        </div>
+        <div class="gauge-row">
+          <div class="gauge-card"><label>fetch_attempts</label><strong id="h3-fetch">0</strong><div class="gauge"><span id="h3-fetch-bar"></span></div></div>
+          <div class="gauge-card"><label>extra_time_checks / 3</label><strong id="h3-extra">0</strong><div class="gauge defer"><span id="h3-extra-bar"></span></div></div>
+        </div>
+        <div class="status-line" id="h3-status">status: pending · next_check_at = kickoff + 125 min = 14:05 UTC</div>
+      </div>
+      <div class="sim-controls">
+        <button type="button" id="h3-check">Check at expected end (statusCode: not full-time)</button>
+        <button type="button" id="h3-next" disabled>Run next scrape (statusCode: 6 full-time)</button>
+        <button type="button" id="h3-reset">Reset</button>
+      </div>
+      <div class="mini">No live scraping. Read structured <code>matchCentreData</code> fields (<code>statusCode</code>, <code>periodCode</code>, scores), never DOM clock strings. If not full-time, set <code>next_check_at = now + 10 min</code> and increment <code>extra_time_checks</code> only, never <code>fetch_attempts</code>. Cap <code>max_extra_time_checks = 3</code>; exceeding it → failed <code>match_timeout</code>.</div>
+    </div>
+
+    <!-- H4 -->
+    <div class="panel" id="panel-h4" role="tabpanel" aria-labelledby="tab-h4" hidden>
+      <div class="demo-head">
+        <h3>Worked example · a partial match payload vs a full league table</h3>
+        <p class="demo-sub">Run the old behavior and the Phase 0 behavior on the same league grid. Watch which dots survive.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="dual-lane">
+          <div class="lane">
+            <h4>Match path · player_match_stats</h4>
+            <div class="dot-grid" id="h4-match-dots"></div>
+            <div class="lane-note" id="h4-match-note">Match payload carries players only after Phase 0.</div>
+          </div>
+          <div class="lane">
+            <h4>Standings path · standings_snapshots</h4>
+            <div class="dot-grid" id="h4-league"></div>
+            <div class="lane-note" id="h4-league-note">Full-table standings day slice (20 teams).</div>
+          </div>
+        </div>
+      </div>
+      <div class="sim-controls">
+        <button type="button" data-h4="old">Old v0.1: partial 2-team match payload</button>
+        <button type="button" data-h4="match">Phase 0: match payload (players only)</button>
+        <button type="button" data-h4="partial">Phase 0: partial StandingsPayload</button>
+        <button type="button" data-h4="reset">Reset</button>
+      </div>
+      <div class="mini">H4: remove <code>standings</code> from <code>MatchPayload</code>; standalone <code>StandingsPayload</code> (<code>extra="forbid"</code>, <code>schema_version: 1</code>, complete rows, floor <code>MIN_STANDINGS_ROWS = 10</code>) runs scoped delete-before-insert only for full tables.</div>
+    </div>
+
+    <!-- OPS1 -->
+    <div class="panel" id="panel-ops1" role="tabpanel" aria-labelledby="tab-ops1" hidden>
+      <div class="demo-head">
+        <h3>Worked example · overlapping scheduled workers and a terminal failure</h3>
+        <p class="demo-sub">Start a second worker while the first holds the lock. Then simulate a terminal failure to see the CLI exit code and status output.</p>
+      </div>
+      <div class="sim-stage">
+        <div class="lock-stage">
+          <div class="worker-card held" id="ops-worker-a"><span class="w-title">Worker A</span>holds <code>.worker.lock</code> · processing</div>
+          <div class="worker-card" id="ops-worker-b"><span class="w-title">Worker B</span>idle · waiting to start</div>
+          <div class="lock-pill">data_dir/.worker.lock</div>
+        </div>
+        <pre class="cli-out" id="ops-output">$ dataderby process --payload-dir inbox
+processed: 0 · exit 0</pre>
+      </div>
+      <div class="sim-controls">
+        <button type="button" id="ops-try">Start second worker</button>
+        <button type="button" id="ops-fail">Simulate terminal failure</button>
+        <button type="button" id="ops-reset">Reset</button>
+      </div>
+      <div class="mini">Lock uses stdlib OS locking (Windows <code>msvcrt</code> / POSIX <code>fcntl</code>); contention exits cleanly with code <strong>5</strong> without touching DuckDB. Terminal failure → non-zero exit; <code>status --json</code> includes <code>failed_jobs</code> with <code>whoscored_match_id</code>, <code>last_error</code>, <code>updated_at</code>.</div>
+    </div>
+  </section>
+
+  <section class="chapter" id="waves">
+    <div class="chapter-head">
+      <p class="chapter-num">03 · Execution order</p>
+      <h2>Six small waves, each independently testable</h2>
+    </div>
+    <div class="wave-grid">
+      <div class="wave"><span class="w-num">Wave 0</span><h3>Baseline &amp; local DB</h3><p>Tag v0.1; back up/rebuild any old local ops DB (schema replaces attempts).</p></div>
+      <div class="wave"><span class="w-num">Wave 1</span><h3>Contracts · F1 + H4</h3><p>Strict models, schema_version, split StandingsPayload, test_models traps.</p></div>
+      <div class="wave"><span class="w-num">Wave 2</span><h3>Time &amp; paths · F4</h3><p>UTC seconds, absolute data_dir, relative POSIX raw paths, kickoff normalization.</p></div>
+      <div class="wave"><span class="w-num">Wave 3</span><h3>SQLite state · H3 + F3</h3><p>Three counters, structured-status fixed 10-min deferral, parse retry, requeue, terminal guards.</p></div>
+      <div class="wave"><span class="w-num">Wave 4</span><h3>Analytics · F2 + H4</h3><p>Split match/standings upserts, COMMIT rollback, failure_counts filter.</p></div>
+      <div class="wave"><span class="w-num">Wave 5</span><h3>Pipeline &amp; lock · F2 + OPS-1</h3><p>Classify errors, post-commit split, worker lock, retry budget.</p></div>
+      <div class="wave"><span class="w-num">Wave 6</span><h3>CLI &amp; docs</h3><p>requeue command, exit codes, status failed_jobs, Phase 0 report + index.</p></div>
+      <div class="wave" style="border-style:dashed"><span class="w-num">After gates</span><h3>Phase 1</h3><p>Live Patchright adapter, one real match probe, real size/latency measurements.</p></div>
+    </div>
+    <div class="callout good">
+      <p><strong>Rule:</strong> each wave must pass its own tests before the next starts; final exit requires all six gates green: ruff format, ruff check, mypy, mypy main.py, pytest, uv lock --check.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="change-map">
+    <div class="chapter-head">
+      <p class="chapter-num">04 · Change map</p>
+      <h2>Which file owns which fix</h2>
+    </div>
+    <div class="file-grid">
+      <div class="file-card"><code>sql/001_sqlite_ops.sql</code><div class="tag-row"><span class="tag h">H3</span><span class="tag must">F2</span></div><p class="mini">Replace attempts → fetch_attempts, parse_attempts, extra_time_checks.</p></div>
+      <div class="file-card"><code>src/dataderby/models.py</code><div class="tag-row"><span class="tag must">F1</span><span class="tag h">H4</span></div><p class="mini">extra=forbid, schema_version, players min_length=1, standalone StandingsPayload.</p></div>
+      <div class="file-card"><code>src/dataderby/timeutil.py</code><div class="tag-row"><span class="tag must">F4</span></div><p class="mini">Strict fixed-width UTC seconds parser/formatter.</p></div>
+      <div class="file-card"><code>src/dataderby/settings.py</code><div class="tag-row"><span class="tag must">F4</span><span class="tag must">F2</span><span class="tag h">H3</span><span class="tag h">OPS-1</span></div><p class="mini">Absolute data_dir, max_parse_attempts=3, full_time=90, half_time=15, post_match_buffer=20, max_extra_time_checks=3, worker_lock_path.</p></div>
+      <div class="file-card"><code>src/dataderby/ops.py</code><div class="tag-row"><span class="tag must">F3</span><span class="tag must">F4</span><span class="tag h">H3</span><span class="tag h">OPS-1</span></div><p class="mini">Counters, kickoff normalize, fixed 10-min defer, requeue, terminal guards, pragmas.</p></div>
+      <div class="file-card"><code>src/dataderby/bronze.py</code><div class="tag-row"><span class="tag must">F1</span><span class="tag must">F4</span></div><p class="mini">Strict validation before landing; relative POSIX raw_path; resolve on read.</p></div>
+      <div class="file-card"><code>src/dataderby/analytics.py</code><div class="tag-row"><span class="tag must">F2</span><span class="tag h">H3</span><span class="tag h">H4</span></div><p class="mini">Split match/standings upserts; COMMIT rollback; operational codes excluded.</p></div>
+      <div class="file-card"><code>src/dataderby/pipeline.py</code><div class="tag-row"><span class="tag must">F1</span><span class="tag must">F2</span><span class="tag must">F4</span><span class="tag h">H3</span><span class="tag h">H4</span><span class="tag h">OPS-1</span></div><p class="mini">Classification, parse retry, structured-status fixed 10-min defer, post-commit split, worker lock.</p></div>
+      <div class="file-card"><code>src/dataderby/cli.py</code><div class="tag-row"><span class="tag must">F3</span><span class="tag must">F4</span><span class="tag h">H4</span><span class="tag h">OPS-1</span></div><p class="mini">requeue command, lock exit 5, non-zero failures, status failed_jobs.</p></div>
+      <div class="file-card"><code>tests/test_models.py · test_ops.py · test_analytics.py · test_pipeline_local.py · test_cli_local.py</code><div class="tag-row"><span class="tag must">all</span></div><p class="mini">11 required trap/fault cases + intentional fixture updates.</p></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="contracts">
+    <div class="chapter-head">
+      <p class="chapter-num">05 · Contracts</p>
+      <h2>Copy-ready shapes (open when implementing)</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h4>SQLite counters</h4>
+        <p><code>fetch_attempts</code> · fetch claims (roll back on post-match defer)<br><code>parse_attempts</code> · transient parse failures (max 3)<br><code>extra_time_checks</code> · fixed 10-min not-full-time defers (max 3 → <code>match_timeout</code>)</p>
+        <p class="mini">Event <code>attempt</code>: fetch transitions use fetch_attempts; parse transitions use parse_attempts; enqueue/requeue 0. Initial <code>next_check_at</code> = kickoff + 90' + 15' HT + 20' buffer = 125 min.</p>
+      </div>
+      <div class="card">
+        <h4>Failure rule</h4>
+        <p><span class="badge must">Permanent</span> validation / checksum / drift → fail now.<br><span class="badge warn">Transient</span> lock / IO / timeout → retry, keep <code>fetched</code>.<br><span class="badge ok">Committed</span> DuckDB COMMIT done, mark_parsed failed → stay <code>fetched</code>, never <code>failed</code>.<br><span class="badge note">Not full-time</span> structured statusCode not FT → defer fixed +10 min.</p>
+      </div>
+    </div>
+    <details>
+      <summary>SQLite schema change (H3, F2)</summary>
+      <pre><code>CREATE TABLE IF NOT EXISTS scrape_jobs (
+    whoscored_match_id INTEGER PRIMARY KEY,
+    whoscored_competition_id INTEGER,
+    whoscored_season_id INTEGER,
+    kickoff_time TEXT NOT NULL,             -- fixed-width UTC: YYYY-MM-DDTHH:MM:SSZ
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','in_progress','fetched','parsed','failed')),
+    fetch_attempts INTEGER NOT NULL DEFAULT 0 CHECK (fetch_attempts >= 0),
+    parse_attempts INTEGER NOT NULL DEFAULT 0 CHECK (parse_attempts >= 0),
+    extra_time_checks INTEGER NOT NULL DEFAULT 0 CHECK (extra_time_checks >= 0),
+    started_at TEXT, next_check_at TEXT,
+    raw_path TEXT,                          -- POSIX path relative to data_dir
+    raw_sha256 TEXT, fetched_at TEXT, parsed_at TEXT,
+    last_error TEXT, updated_at TEXT NOT NULL
+);</code></pre>
+    </details>
+    <details>
+      <summary>Strict models (F1, H4)</summary>
+      <pre><code>class MatchPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[1]
+    whoscored_match_id: int
+    players: list[PlayerMatchStat] = Field(min_length=1)
+
+class StandingsPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[1]
+    whoscored_competition_id: int
+    whoscored_season_id: int
+    snapshot_date: date
+    rows: list[StandingsRow] = Field(min_length=MIN_STANDINGS_ROWS)  # 10
+    # validator: unique whoscored_team_id + consistent metadata
+
+# PlayerMatchStat / StandingsRow: ConfigDict(extra="forbid", allow_inf_nan=False)</code></pre>
+    </details>
+    <details>
+      <summary>Post-commit boundary (F2)</summary>
+      <pre><code>analytics.upsert_match(parsed, raw_sha256=job.raw_sha256, now=now)  # may raise transient
+# --- DuckDB committed: split boundary ---
+try:
+    final = ops.mark_parsed(job.whoscored_match_id, now=now)
+except Exception:
+    # NEVER mark_failed here; leave status=fetched for idempotent retry
+    return ProcessOutcome(..., action="parse_bookkeeping_pending", status="fetched")</code></pre>
+    </details>
+  </section>
+
+  <section class="chapter" id="tests">
+    <div class="chapter-head">
+      <p class="chapter-num">06 · Trap tests</p>
+      <h2>Eleven tests that make regressions loud</h2>
+    </div>
+    <div class="test-grid">
+      <div class="test-card"><span class="t-file">test_models.py</span><strong>Empty / extra / wrong version</strong><span class="t-assert">MatchPayload raises ValidationError on all three.</span></div>
+      <div class="test-card"><span class="t-file">test_models.py</span><strong>Partial standings / extra field</strong><span class="t-assert">StandingsPayload raises before analytics runs.</span></div>
+      <div class="test-card"><span class="t-file">test_ops.py</span><strong>Requeue + failed→failed</strong><span class="t-assert">Pending, counters reset, manual_requeue; duplicate raises.</span></div>
+      <div class="test-card"><span class="t-file">test_ops.py</span><strong>Mixed-offset kickoffs</strong><span class="t-assert">Fixed-width UTC order; invalid string raises.</span></div>
+      <div class="test-card"><span class="t-file">test_ops.py</span><strong>Not-full-time defer / cap</strong><span class="t-assert">Structured status not FT defers fixed +10 min; fetch_attempts 0; cap → match_timeout.</span></div>
+      <div class="test-card"><span class="t-file">test_analytics.py</span><strong>DuckDB COMMIT raises</strong><span class="t-assert">Rollback runs; original exception propagates.</span></div>
+      <div class="test-card"><span class="t-file">test_analytics.py</span><strong>Match upsert vs standings</strong><span class="t-assert">Match upsert never alters standings_snapshots.</span></div>
+      <div class="test-card"><span class="t-file">test_analytics.py</span><strong>Operational codes</strong><span class="t-assert">extra_time_wait / stale_lease / manual_requeue excluded from failure_counts.</span></div>
+      <div class="test-card"><span class="t-file">test_pipeline_local.py</span><strong>Post-commit mark_parsed raises</strong><span class="t-assert">Rows committed, job fetched, next run parsed.</span></div>
+      <div class="test-card"><span class="t-file">test_pipeline_local.py</span><strong>Transient lock then success</strong><span class="t-assert">parse_attempts increments; stays fetched; attempt 2 parsed.</span></div>
+      <div class="test-card"><span class="t-file">test_pipeline_local.py / test_cli_local.py</span><strong>chdir + lock + CLI exits</strong><span class="t-assert">Relative raw path resolves; lock exits cleanly; failure exits non-zero; status lists failed_jobs.</span></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="signoff">
+    <div class="chapter-head">
+      <p class="chapter-num">07 · Exit</p>
+      <h2>Gates &amp; sign-off</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h4>Run all six gates</h4>
+        <pre><code>uv run ruff format --check
+uv run ruff check
+uv run mypy
+uv run mypy main.py
+uv run pytest -q
+uv lock --check</code></pre>
+        <p class="mini">Record exact outputs in <code>docs/reports/v1-phase0-hardening.md</code>; update report index, architecture deviations, README status. No new dependencies in <code>pyproject.toml</code> / <code>uv.lock</code>.</p>
+      </div>
+      <div class="card">
+        <h4>Sign-off checklist</h4>
+        <ul class="checklist">
+          <li>F1 strict MatchPayload + validation before Bronze/parse</li>
+          <li>F2 failure classification, parse retry, post-commit safety</li>
+          <li>F3 requeue + terminal guards + CLI</li>
+          <li>F4 UTC kickoff + cwd-independent raw paths</li>
+          <li>H3 separate counters, structured-status fixed 10-min deferral, failure_counts filter</li>
+          <li>H4 decoupled match/standings payloads</li>
+          <li>OPS-1 lock, busy_timeout, exit codes, status failed_jobs</li>
+          <li>11 trap tests + docs + exact gate evidence</li>
+          <li>No live scraping, cloud code, or new dependencies</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout good">
+      <p><strong>After Phase 0:</strong> tag the hardened offline core and start Phase 1 — live Patchright match-page fetcher, one real match probe, real HTML/JSON size and latency measurements. The live adapter should call these contracts, not rewrite them.</p>
+    </div>
+    <div class="footer">
+      <p><strong>WhoScored V1 Phase 0 Hardening — Visual Implementation Field Guide</strong></p>
+      <p>Built from the <a href="../../plans/WhoScored%20V1%20Phase%200%20Hardening%20Brief.html">Phase 0 Hardening Brief</a> and the Swarm 4 review · 22 December 2026 · self-contained, offline-capable, printable.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function safeGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+  function safeSet(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* ignore */ } }
+  function motionOff() {
+    return reduceMotion || root.getAttribute("data-motion") === "off";
+  }
+  function wait(ms, fn) {
+    if (motionOff()) { fn(); return; }
+    window.setTimeout(fn, ms);
+  }
+
+  // Theme + motion controls
+  var themeButton = document.getElementById("theme-toggle");
+  var motionButton = document.getElementById("motion-toggle");
+  if (safeGet("dd-phase0-theme") === "night") { root.setAttribute("data-theme", "night"); }
+  if (safeGet("dd-phase0-motion") === "off") { root.setAttribute("data-motion", "off"); }
+  function syncTheme() { themeButton.textContent = root.getAttribute("data-theme") === "night" ? "Paper" : "Night"; }
+  function syncMotion() { motionButton.textContent = root.getAttribute("data-motion") === "off" ? "Motion: Off" : "Motion: On"; }
+  syncTheme(); syncMotion();
+  themeButton.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "night" ? "paper" : "night";
+    if (next === "night") { root.setAttribute("data-theme", "night"); } else { root.removeAttribute("data-theme"); }
+    safeSet("dd-phase0-theme", next); syncTheme();
+  });
+  motionButton.addEventListener("click", function () {
+    var next = root.getAttribute("data-motion") === "off" ? "on" : "off";
+    if (next === "off") { root.setAttribute("data-motion", "off"); } else { root.removeAttribute("data-motion"); }
+    safeSet("dd-phase0-motion", next); syncMotion();
+  });
+
+  // Progress bar
+  var bar = document.getElementById("progress-bar");
+  function updateProgress() {
+    var scrollable = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = scrollable > 0 ? window.scrollY / scrollable : 0;
+    bar.style.width = Math.max(0, Math.min(100, ratio * 100)).toFixed(1) + "%";
+  }
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  window.addEventListener("resize", updateProgress);
+  updateProgress();
+
+  // Tabs
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  var panels = Array.prototype.slice.call(document.querySelectorAll(".panel"));
+  function activate(tabKey, scrollTo) {
+    tabs.forEach(function (tab) {
+      var active = tab.getAttribute("data-tab") === tabKey;
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    panels.forEach(function (panel) {
+      var active = panel.id === "panel-" + tabKey;
+      panel.hidden = !active;
+      panel.classList.remove("enter");
+      if (active) {
+        // restart small entrance transition
+        void panel.offsetWidth;
+        panel.classList.add("enter");
+      }
+    });
+    if (scrollTo) {
+      var wb = document.getElementById("workbench");
+      if (wb) wb.scrollIntoView({ behavior: motionOff() ? "auto" : "smooth", block: "start" });
+    }
+  }
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () { activate(tab.getAttribute("data-tab"), false); });
+  });
+  document.querySelectorAll("[data-jump]").forEach(function (card) {
+    card.addEventListener("click", function () { activate(card.getAttribute("data-jump"), true); });
+  });
+
+  // F1: payload gate simulation
+  var f1Examples = {
+    empty: {
+      code: '{"schema_version": 1, "whoscored_match_id": 142, "players": []}',
+      ok: false, gate: "rejected",
+      result: "ValidationError: players must contain at least 1 item. Blocked before Bronze.",
+      old: "Accepted → Bronze → parsed with 0 rows",
+      new: "Blocked before Bronze; job never reaches parsed"
+    },
+    drift: {
+      code: '{"schema_version": 1, "whoscored_match_id": 142, "players": [{"whoscored_player_id": 7}], "unknown_drift": true}',
+      ok: false, gate: "rejected",
+      result: "ValidationError: extra field forbidden (unknown_drift). Blocked before Bronze.",
+      old: "Ignored unknown field → parsed",
+      new: "Schema drift fails fast; no Bronze file"
+    },
+    version: {
+      code: '{"schema_version": 2, "whoscored_match_id": 142, "players": [{"whoscored_player_id": 7}]}',
+      ok: false, gate: "rejected",
+      result: "ValidationError: schema_version must be 1. Blocked before Bronze.",
+      old: "No version field; ambiguous payload accepted",
+      new: "Explicit schema_version: Literal[1]"
+    },
+    valid: {
+      code: '{"schema_version": 1, "whoscored_match_id": 142, "players": [{"whoscored_player_id": 7, "shots": 3, "xg": 0.42}]}',
+      ok: true, gate: "accepted",
+      result: "Valid MatchPayload → Bronze landed → parsed with 1 player row.",
+      old: "Accepted → parsed",
+      new: "Accepted → Bronze → parsed (same happy path)"
+    }
+  };
+  var f1Gate = document.getElementById("f1-gate");
+  var f1GateState = document.getElementById("f1-gate-state");
+  var f1Result = document.getElementById("f1-result");
+  var f1ResultText = document.getElementById("f1-result-text");
+  var f1PayloadCode = document.getElementById("f1-payload-code");
+  var f1Old = document.getElementById("f1-old");
+  var f1New = document.getElementById("f1-new");
+  var f1OldText = document.getElementById("f1-old-text");
+  var f1NewText = document.getElementById("f1-new-text");
+  function resetF1() {
+    f1Gate.classList.remove("accept", "reject");
+    f1GateState.textContent = "waiting";
+    f1Result.classList.remove("accept", "reject", "pulse");
+    f1ResultText.textContent = "Choose a payload below.";
+    f1Old.classList.remove("active"); f1New.classList.remove("active", "bad");
+    f1OldText.textContent = "extra=ignore, empty list allowed";
+    f1NewText.textContent = "strict contract, fails before Bronze";
+  }
+  document.querySelectorAll("[data-f1]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var key = button.getAttribute("data-f1");
+      var ex = f1Examples[key];
+      f1PayloadCode.textContent = ex.code;
+      f1Gate.classList.remove("accept", "reject");
+      f1GateState.textContent = "checking…";
+      f1Result.classList.remove("accept", "reject", "pulse");
+      f1ResultText.textContent = "Validating…";
+      f1Old.classList.remove("active"); f1New.classList.remove("active", "bad");
+      wait(220, function () {
+        f1Gate.classList.add(ex.ok ? "accept" : "reject");
+        f1GateState.textContent = ex.gate;
+        f1Result.classList.add(ex.ok ? "accept" : "reject", "pulse");
+        f1ResultText.textContent = ex.result;
+        f1OldText.textContent = ex.old;
+        f1NewText.textContent = ex.new;
+        f1Old.classList.add("active");
+        f1New.classList.add("active");
+        if (!ex.ok) { f1New.classList.add("bad"); }
+      });
+    });
+  });
+  resetF1();
+
+  // F2: failure boundary simulation
+  var f2Steps = Array.prototype.slice.call(document.querySelectorAll("#f2-steps .step"));
+  var f2Old = document.getElementById("f2-old");
+  var f2New = document.getElementById("f2-new");
+  var f2OldText = document.getElementById("f2-old-text");
+  var f2NewText = document.getElementById("f2-new-text");
+  var f2Next = document.getElementById("f2-next");
+  var f2Mode = null;
+  var f2Attempt = 0;
+  function resetF2() {
+    f2Steps.forEach(function (s) { s.classList.remove("done", "fail", "active"); });
+    f2Old.classList.remove("active"); f2New.classList.remove("active", "bad");
+    f2OldText.textContent = "Any exception in one try block → terminal failed.";
+    f2NewText.textContent = "Transient errors retry; post-commit stays fetched.";
+    f2Next.disabled = true; f2Next.textContent = "Run next attempt";
+    f2Mode = null; f2Attempt = 0;
+  }
+  function stepByKey(key) {
+    return f2Steps.filter(function (s) { return s.getAttribute("data-step") === key; })[0];
+  }
+  function markStep(key, state) {
+    var el = stepByKey(key);
+    if (!el) return;
+    el.classList.remove("active");
+    el.classList.add(state);
+  }
+  document.querySelectorAll("[data-f2]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.getAttribute("data-f2");
+      if (mode === "reset") { resetF2(); return; }
+      resetF2();
+      f2Mode = mode;
+      f2Attempt = 1;
+      markStep("read", "active");
+      wait(160, function () {
+        markStep("read", "done"); markStep("validate", "active");
+        wait(160, function () {
+          markStep("validate", "done"); markStep("duck", "active");
+          if (mode === "transient") {
+            wait(220, function () {
+              markStep("duck", "fail");
+              f2OldText.textContent = "Transient lock → terminal failed on attempt 1";
+              f2NewText.textContent = "Transient lock → fetched; parse_attempts 1/3; backoff retry";
+              f2Old.classList.add("active");
+              f2New.classList.add("active");
+              f2Next.disabled = false;
+              f2Next.textContent = "Run parse attempt 2 (succeeds)";
+            });
+          } else {
+            wait(220, function () {
+              markStep("duck", "done"); markStep("mark", "active");
+              wait(220, function () {
+                markStep("mark", "fail");
+                f2OldText.textContent = "mark_parsed raises → except calls mark_failed on committed data";
+                f2NewText.textContent = "Split boundary: committed rows stay; job stays fetched (never failed)";
+                f2Old.classList.add("active");
+                f2New.classList.add("active");
+                f2Next.disabled = false;
+                f2Next.textContent = "Restart worker (idempotent re-upsert → parsed)";
+              });
+            });
+          }
+        });
+      });
+    });
+  });
+  f2Next.addEventListener("click", function () {
+    if (!f2Mode) return;
+    f2Next.disabled = true;
+    f2Steps.forEach(function (s) { s.classList.remove("fail", "active"); s.classList.add("done"); });
+    f2Old.classList.remove("active");
+    f2New.classList.remove("bad");
+    f2NewText.textContent = "Recovered: job parsed idempotently; committed rows intact.";
+    f2New.classList.add("active");
+  });
+  resetF2();
+
+  // F3: requeue simulation
+  var f3Status = document.getElementById("f3-status");
+  var f3Fetch = document.getElementById("f3-fetch");
+  var f3Parse = document.getElementById("f3-parse");
+  var f3Defer = document.getElementById("f3-defer");
+  var f3Error = document.getElementById("f3-error");
+  var f3Events = document.getElementById("f3-events");
+  function resetF3() {
+    f3Status.textContent = "failed"; f3Status.className = "status-pill failed";
+    f3Fetch.textContent = "2"; f3Parse.textContent = "3"; f3Defer.textContent = "0";
+    f3Error.textContent = "parse_retries_exhausted";
+    f3Events.innerHTML = '<span class="event-chip">fetched → failed · parse_retries_exhausted</span>';
+  }
+  document.getElementById("f3-requeue").addEventListener("click", function () {
+    if (f3Status.textContent !== "failed") return;
+    f3Status.textContent = "pending"; f3Status.className = "status-pill pending";
+    f3Fetch.textContent = "0"; f3Parse.textContent = "0"; f3Defer.textContent = "0";
+    f3Error.textContent = "NULL";
+    var chip = document.createElement("span");
+    chip.className = "event-chip"; chip.textContent = "failed → pending · manual_requeue";
+    f3Events.appendChild(chip);
+  });
+  document.getElementById("f3-invalid").addEventListener("click", function () {
+    var chip = document.createElement("span");
+    chip.className = "event-chip err"; chip.textContent = "ValueError: invalid transition failed → failed";
+    f3Events.appendChild(chip);
+  });
+  document.getElementById("f3-reset").addEventListener("click", resetF3);
+  resetF3();
+
+  // F4: time + cwd simulation
+  var f4Items = ["a", "b", "c"].map(function (id) { return document.getElementById("f4-" + id); });
+  var f4Order = document.getElementById("f4-order-note");
+  var f4Sorted = false;
+  document.getElementById("f4-normalize").addEventListener("click", function () {
+    var col = f4Items[0].parentNode;
+    if (!f4Sorted) {
+      // Initial DOM order is B, A, C (wrong lexical order); move A before B -> A, B, C.
+      col.insertBefore(f4Items[1], f4Items[0]);
+      f4Sorted = true;
+    }
+    f4Items.forEach(function (el) { el.classList.remove("show"); });
+    f4Order.textContent = "Sorted: Match A (09:30Z) → Match B (10:00Z) → Match C (10:30Z).";
+    f4Items.forEach(function (el, i) {
+      wait(i * 70, function () { el.classList.add("show"); });
+    });
+  });
+  document.getElementById("f4-reset").addEventListener("click", function () {
+    var col = f4Items[0].parentNode;
+    if (f4Sorted) {
+      col.insertBefore(f4Items[1], f4Items[0]); // restore B, A, C before-order
+      f4Sorted = false;
+    }
+    f4Items.forEach(function (el) { el.classList.remove("show"); });
+    f4Order.textContent = "Click normalize to sort chronologically.";
+  });
+  document.querySelectorAll(".cwd-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".cwd-btn").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+      btn.setAttribute("aria-pressed", "true");
+      var cwd = btn.getAttribute("data-cwd");
+      document.getElementById("f4-cwd-note").textContent = cwd === "repo"
+        ? "cwd = repo root. data_dir is absolute; raw_path is relative to data_dir."
+        : "cwd = C:\\Windows\\Tasks. Still resolves data_dir / raw_path → found; v0.1 would report raw_missing.";
+    });
+  });
+
+  // H3: post-match structured-status fixed 10-min deferral simulation
+  var h3Fetch = document.getElementById("h3-fetch");
+  var h3Extra = document.getElementById("h3-extra");
+  var h3FetchBar = document.getElementById("h3-fetch-bar");
+  var h3ExtraBar = document.getElementById("h3-extra-bar");
+  var h3Status = document.getElementById("h3-status");
+  var h3Check = document.getElementById("h3-check");
+  var h3Next = document.getElementById("h3-next");
+  var h3Reset = document.getElementById("h3-reset");
+  var h3StepCheck = document.getElementById("h3-step-check");
+  var h3StepNext = document.getElementById("h3-step-next");
+  var h3ExtraCount = 0;
+  var h3Stage = "initial";
+  function renderH3() {
+    h3Fetch.textContent = "0";
+    h3Extra.textContent = String(h3ExtraCount);
+    h3FetchBar.style.transform = "scaleX(0)";
+    h3ExtraBar.style.transform = "scaleX(" + Math.min(1, h3ExtraCount / 3).toFixed(3) + ")";
+    h3Status.classList.remove("fail");
+    if (h3Stage === "initial") {
+      h3Status.textContent = "status: pending · next_check_at = kickoff + 125 min = 14:05 UTC";
+      h3StepCheck.className = "step";
+      h3StepNext.className = "step";
+      h3Check.disabled = false;
+      h3Next.disabled = true;
+    } else if (h3Stage === "rescheduled") {
+      h3Status.textContent = "status: pending · statusCode != 6 → next_check_at = now + fixed 10 min · extra_time_checks 1/3 · fetch_attempts 0";
+      h3StepCheck.className = "step done";
+      h3StepNext.className = "step active";
+      h3Check.disabled = true;
+      h3Next.disabled = false;
+    } else {
+      h3Status.textContent = "status: parsed · full-time statusCode 6 accepted after the fixed 10-min defer; no live polling happened";
+      h3StepCheck.className = "step done";
+      h3StepNext.className = "step done";
+      h3Check.disabled = true;
+      h3Next.disabled = true;
+    }
+  }
+  h3Check.addEventListener("click", function () {
+    h3ExtraCount = 1;
+    h3Stage = "rescheduled";
+    renderH3();
+  });
+  h3Next.addEventListener("click", function () {
+    h3Stage = "parsed";
+    renderH3();
+  });
+  h3Reset.addEventListener("click", function () {
+    h3ExtraCount = 0;
+    h3Stage = "initial";
+    renderH3();
+  });
+  renderH3();
+
+  // H4: standings decoupling simulation
+  var h4Match = document.getElementById("h4-match-dots");
+  var h4League = document.getElementById("h4-league");
+  var h4MatchNote = document.getElementById("h4-match-note");
+  var h4LeagueNote = document.getElementById("h4-league-note");
+  function buildDots(container, count, prefix, className) {
+    container.innerHTML = "";
+    for (var i = 0; i < count; i += 1) {
+      var dot = document.createElement("span");
+      dot.className = "dot " + (className || "");
+      dot.textContent = prefix + (i + 1);
+      container.appendChild(dot);
+    }
+  }
+  function resetH4() {
+    buildDots(h4Match, 22, "P", "");
+    buildDots(h4League, 20, "T", "");
+    h4MatchNote.textContent = "Match payload carries players only after Phase 0.";
+    h4LeagueNote.textContent = "Full-table standings day slice (20 teams).";
+  }
+  document.querySelectorAll("[data-h4]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.getAttribute("data-h4");
+      resetH4();
+      if (mode === "old") {
+        var leagueDots = h4League.querySelectorAll(".dot");
+        for (var i = 0; i < leagueDots.length; i += 1) {
+          if (i >= 2) { leagueDots[i].classList.add("wiped"); }
+        }
+        h4LeagueNote.textContent = "Old v0.1: partial 2-team match payload deletes 18 other teams from the day slice.";
+        h4MatchNote.textContent = "Match players parsed — standings collateral damage.";
+      } else if (mode === "match") {
+        var matchDots = h4Match.querySelectorAll(".dot");
+        for (var j = 0; j < matchDots.length; j += 1) {
+          if (j < 4) { matchDots[j].classList.add("updated"); }
+        }
+        h4MatchNote.textContent = "Phase 0: match parse updates only player_match_stats.";
+        h4LeagueNote.textContent = "Standings untouched — all 20 teams remain.";
+      } else if (mode === "partial") {
+        h4LeagueNote.textContent = "Phase 0: partial StandingsPayload rejected (needs ≥ 10 rows); league intact.";
+        h4MatchNote.textContent = "Match path untouched.";
+      }
+    });
+  });
+  document.querySelector('[data-h4="reset"]').addEventListener("click", resetH4);
+  resetH4();
+
+  // OPS-1: lock + exit codes
+  var opsA = document.getElementById("ops-worker-a");
+  var opsB = document.getElementById("ops-worker-b");
+  var opsOut = document.getElementById("ops-output");
+  function resetOps() {
+    opsA.className = "worker-card held";
+    opsA.innerHTML = '<span class="w-title">Worker A</span>holds <code>.worker.lock</code> · processing';
+    opsB.className = "worker-card";
+    opsB.innerHTML = '<span class="w-title">Worker B</span>idle · waiting to start';
+    opsOut.textContent = "$ dataderby process --payload-dir inbox\nprocessed: 0 · exit 0";
+  }
+  document.getElementById("ops-try").addEventListener("click", function () {
+    opsB.className = "worker-card blocked";
+    opsB.innerHTML = '<span class="w-title">Worker B</span>lock held · exits cleanly · exit 5';
+    opsOut.textContent = "$ dataderby process --payload-dir inbox\nlock held: data_dir/.worker.lock is owned by another process\nexit 5 · DuckDB untouched";
+  });
+  document.getElementById("ops-fail").addEventListener("click", function () {
+    opsOut.textContent = "$ dataderby process --payload-dir inbox\n142: failed (status=failed, players=0, standings=0)\nprocessed: 1 · exit 1\n\n$ dataderby status --json\n{\n  \"counts\": {\"failed\": 1},\n  \"failed_jobs\": [\n    {\"whoscored_match_id\": 142, \"last_error\": \"match_timeout\", \"updated_at\": \"2026-12-22T10:00:00Z\"}\n  ]\n}";
+  });
+  document.getElementById("ops-reset").addEventListener("click", resetOps);
+  resetOps();
+})();
+</script>
+</body>
+</html>

@@ -1,49 +1,29 @@
-# Phase reports
+# Report index
 
-One report per build phase, written before that phase is committed.
+| Report | What it records |
+|---|---|
+| [`v1-napkin-math.md`](v1-napkin-math.md) | independent time/space model from measured pre-reset evidence vs the V1 spec |
+| [`v1-local-architecture.md`](v1-local-architecture.md) | local-only SQLite + DuckDB + Bronze implementation, tests, evidence |
+| [`v1-local-summary.md`](v1-local-summary.md) | one-page summary of the rewrite and findings |
+| [`v1-local-review.html`](v1-local-review.html) | Kindle-themed senior data engineering review: Swarm 4 QA findings, napkin math, observations, roadmap |
+| [`v1-beginner-visual-primer.html`](v1-beginner-visual-primer.html) | beginner-friendly visual primer: pipeline map, crash-safety timeline, interactive napkin-math playground, glossary, quiz |
+| [`v1-phase0-hardening-field-guide.html`](v1-phase0-hardening-field-guide.html) | interactive visual Phase 0 field guide: 7 worked-example simulations, motion diagrams, before/after consequences, contracts, trap tests, gates |
+| [`v1-phase0-hardening.md`](v1-phase0-hardening.md) | Phase 0 implementation report: fixes, decisions, 77-test matrix, gates, production baseline, and benchmark metrics |
+| [`v1-phase1.0-probe.md`](v1-phase1.0-probe.md) | Phase 1.0 read-only live probe: real HTML/`matchCentreData` sizes, status fields, player/event keys, slugless URL, standings structure, abort-route test |
+| [`v1-scraping-endpoint-matrix.md`](v1-scraping-endpoint-matrix.md) | Verified WhoScored endpoints/params for match centre (player stats + chalkboard), team/player stats pages, request counts, and lowest-RPS pipeline plan |
+| [`v1-scraping-atlas.html`](v1-scraping-atlas.html) | Kindle-style engineering book: full observations, UML diagrams, napkin math calculator, efficiency blueprint, implementation plan |
+| [`v1-mock-run.html`](v1-mock-run.html) | Kindle-style animated mock-run report: pipeline rail, fan-out, budget ledger, crash resume, xG state isolation, chalkboard scatter, searchable trace tables |
+| [`v1-mock-run.md`](v1-mock-run.md) | Offline Phase 1 mock-run technical report: layer shapes, request budget, crash-safe resume, evidence, limits, how to run |
+| [`v1-fotmob-research.md`](v1-fotmob-research.md) | Deferred FotMob research: access/robots, live network probe, 79 league stat categories vs static CDN leaderboards, match stats/shotmap/events/meta inventory, WhoScored gap analysis, F0–F4 integration plan and quirks |
+| [`v1-fotmob-atlas.html`](v1-fotmob-atlas.html) | Kindle-style FotMob research atlas: request-economics calculator, match/player/shotmap explorer, gap matrix, deferred roadmap |
+| [`v1-fotmob-integration-plan.md`](v1-fotmob-integration-plan.md) | Implementation-ready deferred FotMob plan: plain-HTTP/SSR transport, identity crosswalk, Bronze/Silver schemas, cadence and acceptance gates |
+| [`v1-sofascore-research.md`](v1-sofascore-research.md) | Deferred Sofascore research: robots/sitemap structure, live probe and Turnstile blocker, 12 observed API calls, 69 static-JS event route templates, shotmap/positional field checklist, schemas and S0–S4 integration plan |
+| [`v1-sofascore-atlas.html`](v1-sofascore-atlas.html) | Kindle-style Sofascore research atlas: sitemap explorer, probe timeline, live API table, 69-route endpoint explorer, shotmap/positional hypothesis schematics and compliance register |
+| [`v1-live-4match-run.md`](v1-live-4match-run.md) | Live Phase 1 V1 simulation report: 4 real Premier League matches, 16 explicit network requests, Bronze/SQLite/DuckDB flow, match details/centre, competition standings, player/team xG tables, live schema findings |
+| [`v1-live-4match-run.html`](v1-live-4match-run.html) | Wide technical-book live-run book: animated flow, searchable 159-player match centre, rendered-DOM standings, player/team tables, request ledger, live surprises and fixes |
+| [`v1-live-fixes-viability.md`](v1-live-fixes-viability.md) | Senior lock-in review: team-qualified player-season PKs, rendered-DOM standings capture, partial team xG policy, event key/null-player rules, ledger canonicalization and production scope gate |
+| [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, evolution timeline, visuals, plain-English glossary, 24 interview Q&A cards, red flags and how to keep the book updated |
+| [`TEMPLATE.md`](TEMPLATE.md) | report template required by `AGENTS.md` |
 
-| Phase | Report | Status |
-|---|---|---|
-| P0 | [Skeleton and gates](p0-skeleton.md) | complete |
-| P1 | [Decisions and stage registry](p1-decisions-config.md) | complete |
-| P2 | [The contract](p2-contract.md) | complete |
-| P3 | [Schema and DuckDB helpers](p3-schema.md) | complete |
-| P4 | [Page, feeds, raw landing, and the run ledger](p4-fetch-raw.md) | complete |
-| P5 | [Parse and canonicalise](p5-parse-canonical.md) | complete |
-| P6 | [Publish, validate, and reconcile](p6-publish.md) | complete |
-| P7 | [Consumer views](p7-views.md) | complete |
-| P8 | [CLI, migration ledger, and CI](p8-cli-operations.md) | complete |
-
-The reports record the commands that were run, the evidence they produced, and
-any deviation from `plans/v1-build-plan.md`.
-
-## Change reports
-
-Reports for a single change that is not a build phase.
-
-| Change | Report | Status |
-|---|---|---|
-| Timestamps | [TIMESTAMPTZ migration](timestamptz-migration.md) | complete |
-| Live capture | [One real capture, and what it broke](live-capture.md) | complete |
-| Live capture (deck) | [Companion slides](../slides/live-capture-slides.html) | complete |
-| All-league capture | [All-league capture](all-league-capture.md) | complete |
-| All-league capture (deck) | [Companion slides](../slides/all-league-capture-slides.html) | complete |
-| Repository structure | [Repository reorganisation](repo-reorganization.md) | complete |
-| Browser transport | [Browser feed transport](browser-transport.md) | complete |
-| Fetch policy | [Fetch policy](fetch-policy.md) | complete |
-| Points adjustments | [Points adjustments](points-adjustments.md) | complete |
-| Points adjustments (deck) | [Companion slides](../slides/points-adjustments-slides.html) | complete |
-| Schedule and freshness alert | [Schedule and alert](schedule-alert.md) | complete |
-| Post-publish drift checks | [Drift checks](drift-checks.md) | complete |
-| V1 gate | [V1 gate](v1-gate.md) | complete |
-| SQL and schema (deck) | [Companion slides](../slides/sql-schema-slides.html) | complete |
-| SQL schema slides refresh | [Tables slide, highlighting, counts](sql-schema-slides-refresh.md) | complete |
-| Dims plan | [Team + stage dims plan](dim-tables-plan.md) | proposed |
-| Dim team P1 | [006, backfill, archived split](dim-team-p1.md) | complete |
-| Dim stage P2 | [007-009, publish wiring, view cutover](dim-stage-p2.md) | complete |
-| EPL history | [2009/10-2025/26 backfill](epl-history-backfill.md) | complete |
-| All-league history | [2009/10+ backfill, all leagues](all-leagues-history.md) | complete |
-| EPL analysis (deck) | [Companion slides](../slides/epl-analysis-deck.html) | complete |
-
-Every report follows [`TEMPLATE.md`](TEMPLATE.md). The rule is in
-[`AGENTS.md`](../../AGENTS.md#documentation): a change without a report is not done.
+Pre-reset evidence lives in git history at commit `98c37b6` and in the
+local archive `C:\Users\Viren\AppData\Local\Temp\opencode\dataderby-pre-v1-archive`.

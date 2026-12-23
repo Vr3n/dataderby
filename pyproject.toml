@@ -1,15 +1,12 @@
 [project]
 name = "dataderby"
 version = "0.1.0"
-description = "Football competition data pipeline"
+description = "Local-only WhoScored V1 data pipeline (SQLite + DuckDB)"
 authors = [
     { email = "vickyspatel@gmail.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "curl-cffi>=0.16.3",
-    "dagster>=1.13.26",
-    "dagster-webserver>=1.13.26",
     "duckdb>=1.5.6",
     "patchright>=1.63.0",
     "pydantic>=2.14.1",
@@ -27,7 +24,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.170.5",
     "mypy>=2.4.0",
     "pytest>=9.1.1",
     "ruff>=0.17.1",

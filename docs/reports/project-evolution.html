@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Project Evolution Book — Data Derby / WhoScored V1</title>
+<style>
+:root{
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-mono: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+  --max: 1460px;
+  --radius: 12px;
+  --bg: #f5f0e6;
+  --paper: #fffdf8;
+  --paper-2: #fbf7ee;
+  --ink: #1e1a15;
+  --muted: #685f54;
+  --line: #d8cdbb;
+  --line-strong: #b9ab95;
+  --live: #0e7490;
+  --live-soft: #e0f2fe;
+  --fotmob: #15803d;
+  --fotmob-soft: #dcfce7;
+  --sofa: #6d28d9;
+  --sofa-soft: #ede9fe;
+  --bronze: #a16207;
+  --bronze-soft: #fef3c7;
+  --sqlite: #7c3aed;
+  --sqlite-soft: #f3e8ff;
+  --duck: #047857;
+  --duck-soft: #d1fae5;
+  --good: #15803d;
+  --warn: #b45309;
+  --warn-soft: #ffedd5;
+  --bad: #b91c1c;
+  --bad-soft: #fee2e2;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
+  --shadow: 0 1px 2px rgba(30,26,21,.06), 0 10px 26px rgba(30,26,21,.05);
+}
+html[data-theme="night"]{
+  --bg: #111316;
+  --paper: #171a1f;
+  --paper-2: #1d2127;
+  --ink: #ece7dd;
+  --muted: #a9a294;
+  --line: #303642;
+  --line-strong: #485062;
+  --live: #38bdf8;
+  --live-soft: #0c2c3a;
+  --fotmob: #4ade80;
+  --fotmob-soft: #10301d;
+  --sofa: #c4b5fd;
+  --sofa-soft: #251b40;
+  --bronze: #fbbf24;
+  --bronze-soft: #3a2a0c;
+  --sqlite: #c4b5fd;
+  --sqlite-soft: #2a1d42;
+  --duck: #34d399;
+  --duck-soft: #0c2e24;
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --warn-soft: #3a2a0c;
+  --bad: #f87171;
+  --bad-soft: #3a1717;
+  --info: #93c5fd;
+  --info-soft: #17263f;
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 14px 30px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15.5px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--live)}
+button{font:inherit}
+code,.mono{font-family:var(--font-mono);font-size:.88em}
+code{background:var(--paper-2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+h1,h2,h3,h4{font-family:var(--font-serif);line-height:1.15;margin:0;letter-spacing:-.015em}
+h2{font-size:clamp(28px,3.2vw,42px)}
+h3{font-size:21px}
+h4{font-size:16px}
+p{margin:0 0 10px}
+ul,ol{margin:0;padding-left:1.25em}
+li{margin:4px 0}
+li::marker{color:var(--live)}
+strong{font-weight:700}
+.small{font-size:13px;color:var(--muted)}
+.kicker{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);white-space:nowrap}
+.tag.live{color:var(--live);border-color:color-mix(in srgb,var(--live) 45%,var(--line));background:var(--live-soft)}
+.tag.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,var(--line));background:var(--fotmob-soft)}
+.tag.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:var(--warn-soft)}
+.tag.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:var(--bad-soft)}
+.tag.sofa{color:var(--sofa);border-color:color-mix(in srgb,var(--sofa) 45%,var(--line));background:var(--sofa-soft)}
+.tag.bronze{color:var(--bronze);border-color:color-mix(in srgb,var(--bronze) 45%,var(--line));background:var(--bronze-soft)}
+.tag.duck{color:var(--duck);border-color:color-mix(in srgb,var(--duck) 45%,var(--line));background:var(--duck-soft)}
+/* top bar */
+.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:var(--max);margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:14px;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--live),var(--duck));display:grid;place-items:center;color:#fff;font-weight:800;font-family:var(--font-mono);font-size:12px;flex:none}
+.brand-title{font-family:var(--font-serif);font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.controls{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ctrl{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:600}
+.ctrl:hover{border-color:var(--line-strong)}
+.ctrl:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+.progress{position:fixed;left:0;top:0;height:3px;background:linear-gradient(90deg,var(--live),var(--duck));width:0;z-index:60}
+/* shell */
+.shell{max-width:var(--max);margin:0 auto;padding:28px 24px 90px}
+.book{display:grid;grid-template-columns:250px minmax(0,1fr);gap:30px;align-items:start}
+.sidebar{position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);padding:14px;box-shadow:var(--shadow)}
+.sidebar h2{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.toc{display:flex;flex-direction:column;gap:2px}
+.toc a{display:flex;gap:8px;text-decoration:none;color:var(--ink);font-size:13px;padding:6px 8px;border-radius:7px;border-left:3px solid transparent}
+.toc a:hover{background:var(--paper-2)}
+.toc a .n{font-family:var(--font-mono);font-size:10px;color:var(--muted);min-width:22px;padding-top:2px}
+.toc a.active{border-left-color:var(--live);background:var(--live-soft);color:var(--ink)}
+.toc .grp{font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:12px 8px 4px}
+.main{min-width:0;display:grid;gap:26px}
+/* cover */
+.hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:var(--paper);padding:clamp(24px,4vw,54px);box-shadow:var(--shadow)}
+.hero::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:linear-gradient(90deg,var(--live),var(--duck),var(--bronze),var(--sofa))}
+.hero-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
+.hero h1{font-size:clamp(40px,6vw,78px);margin:12px 0 10px;max-width:900px}
+.hero .sub{font-size:clamp(17px,2vw,22px);max-width:820px;color:var(--muted);margin:0}
+.hero-badges{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0 26px}
+.hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font-family:var(--font-serif);font-size:clamp(24px,3vw,34px);line-height:1}
+.stat span{font-size:12px;color:var(--muted)}
+.hero-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:18px;margin-top:26px}
+.path-card{background:var(--paper-2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.path-card h3{font-size:17px;margin-bottom:8px}
+.path-card ul{margin:0}
+/* chapters */
+.chapter{border:1px solid var(--line);border-radius:18px;background:var(--paper);padding:clamp(20px,3.2vw,36px);box-shadow:var(--shadow);position:relative;overflow:hidden}
+.chapter::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--ch-color,var(--live))}
+.ch-head{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px}
+.ch-head h2{margin:4px 0 6px}
+.ch-head .lede{margin:0;max-width:820px;font-size:17px;color:var(--muted)}
+.ch-facts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.act-1{--ch-color:var(--live)} .act-2{--ch-color:var(--sqlite)} .act-3{--ch-color:var(--bronze)} .act-4{--ch-color:var(--duck)}
+.act-5{--ch-color:var(--fotmob)} .act-6{--ch-color:var(--live)} .act-7{--ch-color:var(--bad)} .act-8{--ch-color:var(--good)}
+.act-glossary{--ch-color:var(--info)} .act-interview{--ch-color:var(--sofa)} .act-living{--ch-color:var(--bronze)}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.panel{background:var(--paper-2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panel h3,.panel h4{margin-bottom:8px}
+.panel ul{margin-bottom:0}
+.tint-live{border-color:color-mix(in srgb,var(--live) 40%,var(--line));background:var(--live-soft)}
+.tint-good{border-color:color-mix(in srgb,var(--good) 40%,var(--line));background:var(--fotmob-soft)}
+.tint-warn{border-color:color-mix(in srgb,var(--warn) 40%,var(--line));background:var(--warn-soft)}
+.tint-bad{border-color:color-mix(in srgb,var(--bad) 40%,var(--line));background:var(--bad-soft)}
+.tint-bronze{border-color:color-mix(in srgb,var(--bronze) 40%,var(--line));background:var(--bronze-soft)}
+.tint-sofa{border-color:color-mix(in srgb,var(--sofa) 40%,var(--line));background:var(--sofa-soft)}
+.callout{border-left:4px solid var(--live);background:var(--paper-2);border-radius:0 10px 10px 0;padding:12px 14px;margin:12px 0}
+.callout.bad{border-left-color:var(--bad)} .callout.warn{border-left-color:var(--warn)} .callout.good{border-left-color:var(--good)}
+.callout strong{display:block;margin-bottom:3px}
+/* pipeline visual */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;position:relative;margin:8px 0 4px}
+.pipe-step{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px;min-height:116px}
+.pipe-step::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--line-strong);font-weight:800;z-index:2}
+.pipe-step:last-child::after{display:none}
+.pipe-step .pn{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
+.pipe-step b{display:block;font-family:var(--font-serif);font-size:15px;margin:4px 0}
+.pipe-step span{font-size:11.5px;color:var(--muted);display:block;line-height:1.35}
+.pipe-step.s1{border-top:3px solid var(--info)} .pipe-step.s2{border-top:3px solid var(--sofa)} .pipe-step.s3{border-top:3px solid var(--bronze)}
+.pipe-step.s4{border-top:3px solid var(--sqlite)} .pipe-step.s5{border-top:3px solid var(--warn)} .pipe-step.s6{border-top:3px solid var(--duck)} .pipe-step.s7{border-top:3px solid var(--live)}
+.packet-track{height:8px;border-radius:999px;background:var(--paper-2);border:1px solid var(--line);position:relative;overflow:hidden;margin:8px 0 14px}
+.packet{position:absolute;top:1px;left:0;width:70px;height:4px;border-radius:999px;background:linear-gradient(90deg,transparent,var(--live));animation:packet 4.8s linear infinite}
+@keyframes packet{0%{transform:translateX(-80px)}100%{transform:translateX(calc(100% + 80px))}}
+/* state machine */
+.state-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:stretch;margin-top:8px}
+.state{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);position:relative}
+.state b{display:block;font-family:var(--font-mono);font-size:13px}
+.state span{font-size:11.5px;color:var(--muted)}
+.state.active{border-color:var(--duck);background:var(--duck-soft)}
+.state.wait{border-color:var(--sqlite);background:var(--sqlite-soft)}
+.state.raw{border-color:var(--bronze);background:var(--bronze-soft)}
+.state.end{border-color:var(--good);background:var(--fotmob-soft)}
+.state.bad{border-color:var(--bad);background:var(--bad-soft)}
+/* budget bars */
+.budget{display:grid;gap:10px;margin-top:8px}
+.budget-row{display:grid;grid-template-columns:126px minmax(0,1fr) 72px;gap:10px;align-items:center}
+.budget-label{font-size:12px;font-weight:700;color:var(--muted)}
+.budget-track{height:24px;border-radius:6px;background:var(--paper-2);border:1px solid var(--line);overflow:hidden}
+.budget-fill{height:100%;width:0;border-radius:5px;transition:width 1.1s cubic-bezier(.2,.7,.2,1)}
+.budget-fill.old{background:linear-gradient(90deg,var(--bad),color-mix(in srgb,var(--bad) 60%,var(--warn)))}
+.budget-fill.new{background:linear-gradient(90deg,var(--duck),var(--live))}
+.budget-val{font-family:var(--font-mono);font-size:12px;text-align:right}
+.in .budget-fill{width:var(--w)}
+/* numbers grid */
+.num-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.num-card{border:1px solid var(--line);border-radius:11px;background:var(--paper-2);padding:12px 14px}
+.num-card b{display:block;font-family:var(--font-serif);font-size:26px;line-height:1.05}
+.num-card span{font-size:11.5px;color:var(--muted);display:block;margin-top:3px}
+/* table */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:620px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);background:var(--paper-2)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--font-mono)}
+/* timeline */
+.timeline{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:10px}
+.tl-step{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px;border-top:3px solid var(--ch-color,var(--live))}
+.tl-step .t{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
+.tl-step b{display:block;font-family:var(--font-serif);font-size:14px;margin:4px 0}
+.tl-step span{font-size:11px;color:var(--muted);display:block;line-height:1.35}
+/* source cards */
+.source{border:1px solid var(--line);border-radius:12px;background:var(--paper-2);padding:15px;display:grid;gap:7px;align-content:start}
+.source.who{border-top:4px solid var(--live)} .source.fot{border-top:4px solid var(--fotmob)} .source.sof{border-top:4px solid var(--sofa)}
+.source h3{font-size:18px}
+.source ul{margin:0;font-size:13px}
+/* problem/fix cards */
+.fix-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.problem{border:1px solid var(--line);border-radius:12px;background:var(--paper-2);padding:15px;display:grid;gap:8px}
+.problem .prob-head{display:flex;align-items:center;gap:8px}
+.problem .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bad-soft);color:var(--bad);font-family:var(--font-mono);font-weight:800;font-size:12px;border:1px solid color-mix(in srgb,var(--bad) 35%,var(--line))}
+.problem h3{font-size:17px}
+.problem .arrow{font-family:var(--font-mono);font-size:11px;color:var(--good);font-weight:700}
+.fix-line{border-left:3px solid var(--good);padding-left:9px;font-size:13px}
+/* glossary */
+.glossary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.term{border:1px solid var(--line);border-radius:10px;background:var(--paper-2);padding:12px}
+.term b{display:block;font-family:var(--font-serif);font-size:16px;margin-bottom:4px}
+.term span{font-size:12.5px;color:var(--muted);display:block}
+/* interview */
+.pitch{border:1px solid color-mix(in srgb,var(--sofa) 35%,var(--line));border-radius:13px;background:var(--sofa-soft);padding:18px}
+.pitch h3{margin-bottom:8px}
+.pitch ol{margin:0}
+.qa-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.qa-search{flex:1 1 240px;min-width:180px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font-size:13px}
+.qa-group{margin-top:18px}
+.qa-group h3{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.qa{border:1px solid var(--line);border-radius:10px;background:var(--paper-2);margin:7px 0;overflow:hidden}
+.qa summary{cursor:pointer;padding:11px 13px;font-weight:700;font-size:14px;display:flex;gap:8px;align-items:flex-start;list-style:none}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::before{content:"+";font-family:var(--font-mono);color:var(--sofa);font-weight:800;width:14px;flex:none}
+.qa[open] summary::before{content:"−"}
+.qa .a{padding:0 14px 13px 35px;display:grid;gap:7px}
+.qa .a ul{margin:0}
+.qa .push{font-size:12.5px;color:var(--muted);border-left:2px solid var(--line);padding-left:9px}
+.qa .dont{font-size:12px;color:var(--bad);font-weight:600}
+.qa.hidden{display:none}
+.two-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* reveal + fallback */
+.js [data-reveal]{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s cubic-bezier(.2,.7,.2,1)}
+.js [data-reveal].in{opacity:1;transform:none}
+.no-js .controls{display:none}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js [data-reveal]{opacity:1!important;transform:none!important}
+  .budget-fill{width:var(--w)!important}
+}
+@media (max-width: 1050px){
+  .book{grid-template-columns:1fr}
+  .sidebar{position:static;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .sidebar h2,.toc .grp{grid-column:1/-1}
+  .hero-grid{grid-template-columns:1fr}
+  .pipeline{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pipe-step::after{display:none}
+  .timeline{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .num-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .glossary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 760px){
+  .shell{padding:18px 14px 70px}
+  .topbar-inner{padding:8px 14px}
+  .brand-title{font-size:13px}
+  .hero-stats,.grid-2,.grid-3,.grid-4,.fix-grid,.two-list{grid-template-columns:1fr}
+  .pipeline,.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .state-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .glossary{grid-template-columns:1fr}
+  .budget-row{grid-template-columns:92px minmax(0,1fr) 58px}
+  .sidebar{grid-template-columns:1fr}
+  .chapter{padding:18px 16px 20px}
+  .qa .a{padding-left:14px}
+}
+@media print{
+  .topbar,.sidebar,.controls,.qa-tools,.progress{display:none!important}
+  body{background:#fff;color:#111;font-size:10.5pt}
+  .shell{max-width:none;padding:0}
+  .book{display:block}
+  .chapter,.hero{break-inside:avoid;box-shadow:none;border-color:#ccc;margin-bottom:12px}
+  .qa .a{display:block!important}
+  details > *{display:block!important}
+  .js [data-reveal]{opacity:1!important;transform:none!important}
+  .budget-fill{width:var(--w)!important}
+}
+</style>
+</head>
+<body>
+<noscript><style>.controls,.qa-tools,.progress{display:none!important}</style></noscript>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">DD</div>
+      <div class="brand-title">The Project Evolution Book <span class="small">· Data Derby / WhoScored V1</span></div>
+    </div>
+    <div class="controls" role="group" aria-label="Reading controls">
+      <button class="ctrl" id="fontDown" type="button" title="Smaller text">A−</button>
+      <button class="ctrl" id="fontUp" type="button" title="Larger text">A+</button>
+      <button class="ctrl" id="themeBtn" type="button">Night</button>
+      <button class="ctrl" id="topBtn" type="button">Top</button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="book">
+    <aside class="sidebar" aria-label="Book contents">
+      <h2>Contents</h2>
+      <nav class="toc" id="toc">
+        <a href="#cover"><span class="n">00</span><span>Cover &amp; reading paths</span></a>
+        <div class="grp">The Story</div>
+        <a href="#act-1"><span class="n">01</span><span>Reset: smaller V1</span></a>
+        <a href="#act-2"><span class="n">02</span><span>Hardening the core</span></a>
+        <a href="#act-3"><span class="n">03</span><span>Probes &amp; request math</span></a>
+        <a href="#act-4"><span class="n">04</span><span>Offline mock run</span></a>
+        <a href="#act-5"><span class="n">05</span><span>FotMob &amp; Sofascore scouting</span></a>
+        <a href="#act-6"><span class="n">06</span><span>Live 4-match run</span></a>
+        <a href="#act-7"><span class="n">07</span><span>Live surprises &amp; fixes</span></a>
+        <a href="#act-8"><span class="n">08</span><span>Viability &amp; lock-in</span></a>
+        <div class="grp">Reference</div>
+        <a href="#glossary"><span class="n">G</span><span>Plain-English glossary</span></a>
+        <a href="#interview"><span class="n">Q</span><span>Interview room</span></a>
+        <a href="#living"><span class="n">L</span><span>Keep this book alive</span></a>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <section class="hero" id="cover">
+        <div class="hero-top">
+          <div>
+            <p class="kicker">Data Derby · Engineering Documentary · 2026</p>
+            <h1>The Project Evolution Book</h1>
+            <p class="sub">How a fragile football-data scraper became a local, crash-safe V1 pipeline — and what real live data taught us.</p>
+          </div>
+          <div class="hero-badges" aria-label="Status badges">
+            <span class="tag live">● Live verified</span>
+            <span class="tag good">80 tests green</span>
+            <span class="tag bronze">16 Bronze gzip files</span>
+            <span class="tag duck">SQLite + DuckDB</span>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><b>4</b><span>real EPL matches scraped</span></div>
+          <div class="stat"><b>16</b><span>explicit data requests · all 200</span></div>
+          <div class="stat"><b>6,207</b><span>match events stored</span></div>
+          <div class="stat"><b>2,040→180</b><span>season sweep calls · 91.18% fewer</span></div>
+        </div>
+        <div class="hero-grid">
+          <div class="path-card">
+            <h3>Read it your way</h3>
+            <ul>
+              <li><strong>30-minute interview prep:</strong> Cover → Acts 6–8 → Interview Room → Red flags.</li>
+              <li><strong>Technical review:</strong> Acts 1–4 → Live run → Viability report links.</li>
+              <li><strong>Leadership story:</strong> Acts 1, 5, 7, 8 + "How the project evolved" timeline.</li>
+            </ul>
+          </div>
+          <div class="path-card">
+            <h3>One-sentence thesis</h3>
+            <p style="margin:0"><strong>Reliability came from ordering and replayable raw bytes first; speed came from cutting unnecessary requests, not from adding services.</strong></p>
+            <p class="small" style="margin-top:8px">Every claim below has a report, number, or frozen artifact behind it.</p>
+          </div>
+        </div>
+        <div class="timeline" aria-label="Eight-act evolution timeline">
+          <div class="tl-step" style="--ch-color:var(--live)"><span class="t">ACT 1</span><b>Reset</b><span>One PC, one worker, three stores.</span></div>
+          <div class="tl-step" style="--ch-color:var(--sqlite)"><span class="t">ACT 2</span><b>Harden</b><span>Contracts, retries, crash safety.</span></div>
+          <div class="tl-step" style="--ch-color:var(--bronze)"><span class="t">ACT 3</span><b>Probe</b><span>One page = all match data.</span></div>
+          <div class="tl-step" style="--ch-color:var(--duck)"><span class="t">ACT 4</span><b>Mock</b><span>Prove mechanics offline.</span></div>
+          <div class="tl-step" style="--ch-color:var(--fotmob)"><span class="t">ACT 5</span><b>Scout</b><span>FotMob &amp; Sofascore gates.</span></div>
+          <div class="tl-step" style="--ch-color:var(--live)"><span class="t">ACT 6</span><b>Live</b><span>4 real matches, 16 requests.</span></div>
+          <div class="tl-step" style="--ch-color:var(--bad)"><span class="t">ACT 7</span><b>Surprises</b><span>Five real bugs &amp; fixes.</span></div>
+          <div class="tl-step" style="--ch-color:var(--good)"><span class="t">ACT 8</span><b>Lock in</b><span>Rerun, verify, ask sign-off.</span></div>
+        </div>
+      </section>
+
+      <section class="chapter act-1" id="act-1" data-reveal>
+        <header class="ch-head">
+          <div>
+            <p class="kicker">Act 1 · The reset</p>
+            <h2>Start again, smaller</h2>
+            <p class="lede">The first architecture decision was subtraction: keep the source knowledge, drop the heavy machinery.</p>
+          </div>
+          <div class="ch-facts"><span class="tag">One PC</span><span class="tag">One worker</span><span class="tag">Three stores</span></div>
+        </header>
+        <div class="grid-3">
+          <div class="panel tint-live"><span class="tag live">Operational state</span><h3>SQLite WAL</h3><ul><li><code>scrape_jobs</code>: one row per match.</li><li><code>scrape_job_events</code>: append-only history.</li><li>Status + history commit together.</li></ul></div>
+          <div class="panel tint-bronze"><span class="tag bronze">Raw evidence</span><h3>Bronze gzip</h3><ul><li>Atomic <code>.tmp → fsync → replace</code>.</li><li>SHA-256 recorded; never overwritten.</li><li>Parse failures replay from bytes.</li></ul></div>
+          <div class="panel tint-good"><span class="tag duck">Analytics</span><h3>DuckDB</h3><ul><li>Players, events, standings, season stats.</li><li>Natural-key upserts.</li><li>Rebuildable from Bronze.</li></ul></div>
+        </div>
+        <div class="visual-panel panel" style="margin-top:14px" data-reveal>
+          <div class="kicker">Visual 01 · architecture</div>
+          <h3 style="margin:4px 0 8px">The live path, left to right</h3>
+          <div class="pipeline" role="list" aria-label="Pipeline from source to reports">
+            <div class="pipe-step s1" role="listitem"><span class="pn">01</span><b>Source</b><span>WhoScored pages + feeds. FotMob/Sofascore research only.</span></div>
+            <div class="pipe-step s2" role="listitem"><span class="pn">02</span><b>Patchright</b><span>Headed Edge offscreen, pacing, asset aborts.</span></div>
+            <div class="pipe-step s3" role="listitem"><span class="pn">03</span><b>Bronze gzip</b><span>Raw bytes + SHA-256; landed before parse.</span></div>
+            <div class="pipe-step s4" role="listitem"><span class="pn">04</span><b>SQLite ops</b><span>Claims jobs; marks <code>fetched</code> safely.</span></div>
+            <div class="pipe-step s5" role="listitem"><span class="pn">05</span><b>Parser</b><span>Validates payload; maps players/events.</span></div>
+            <div class="pipe-step s6" role="listitem"><span class="pn">06</span><b>DuckDB</b><span>Upserts commit before <code>parsed</code>.</span></div>
+            <div class="pipe-step s7" role="listitem"><span class="pn">07</span><b>Reports</b><span>Tables, dashboards, evidence.</span></div>
+          </div>
+          <div class="packet-track" aria-hidden="true"><div class="packet"></div></div>
+        </div>
+        <div class="callout good"><strong>The promise</strong>A crash may repeat work. It must never invent data, silently lose data, or forget a network fetch.</div>
+        <div class="grid-2">
+          <div class="panel"><h3>Why local-only fit</h3><ul><li>~2,500 matches/season is small for one PC.</li><li>Concurrency 1 clears a 10–25 match burst in minutes.</li><li>Simple ordering beats two-phase commit.</li></ul></div>
+          <div class="panel"><h3>Deliberately not built</h3><ul><li>Cloud Architecture B.</li><li>Dagster/dbt-style orchestration.</li><li>High-water-mark scheduling.</li></ul></div>
+        </div>
+      </section>
+
+      <section class="chapter act-2" id="act-2" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 2 · Phase 0 hardening</p><h2>Make it hard to break</h2><p class="lede">Before touching live network data, the state machine and storage contracts had to survive failure.</p></div>
+          <div class="ch-facts"><span class="tag">77 tests</span><span class="tag good">Post-commit safe</span><span class="tag">Single writer lock</span></div>
+        </header>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>What hardened</h3>
+            <ul>
+              <li><strong>Strict contracts:</strong> invalid payloads never reach Bronze.</li>
+              <li><strong>Bounded retries:</strong> backoff, max attempts, classified failures.</li>
+              <li><strong>Requeue:</strong> explicit recovery, not silent reset.</li>
+              <li><strong>UTC + path checks:</strong> fixed-width timestamps; cwd-independent raw paths.</li>
+              <li><strong>Standings decoupled</strong> from match jobs.</li>
+              <li><strong>One writer lock:</strong> exit code 5 on contention.</li>
+            </ul>
+          </div>
+          <div class="panel tint-warn">
+            <h3>Post-match rule</h3>
+            <ul>
+              <li>First check: <code>kickoff + 125 min</code>.</li>
+              <li>Structured status: if not finished, defer a fixed 10 min.</li>
+              <li>Extra time extends the check; timeout ends at cap.</li>
+              <li>No DOM-clock scraping, no live polling loop.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px" data-reveal>
+          <div class="kicker">Visual 02 · crash-safe state machine</div>
+          <h3 style="margin:4px 0 4px">Raw before parse; commit before parsed</h3>
+          <div class="state-row">
+            <div class="state wait"><b>pending</b><span>due or deferred</span></div>
+            <div class="state active"><b>in_progress</b><span>claimed + pacing</span></div>
+            <div class="state raw"><b>fetched</b><span>raw on disk + hash</span></div>
+            <div class="state end"><b>parsed</b><span>DuckDB committed</span></div>
+            <div class="state bad"><b>failed</b><span>terminal after cap</span></div>
+          </div>
+          <ul style="margin-top:10px">
+            <li><strong>Crash after fetched?</strong> Restart parses verified Bronze — no second network call.</li>
+            <li><strong>Crash after DuckDB commit?</strong> Idempotent upsert repeats safely.</li>
+            <li><strong>Stale lease?</strong> Older than 10 min resets to pending with an event.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="chapter act-3" id="act-3" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 3 · Phase 1.0 probes</p><h2>Follow the data, not habits</h2><p class="lede">Live probes replaced guesses: one match page already contains every match-centre stat and event.</p></div>
+          <div class="ch-facts"><span class="tag live">0 feed calls</span><span class="tag bronze">138 KB gzip / match</span><span class="tag good">91.18% fewer calls</span></div>
+        </header>
+        <div class="grid-2">
+          <div class="panel tint-live">
+            <h3>The big finding</h3>
+            <ul>
+              <li>One slugless <code>/Matches/{id}/Live/</code> HTML has <code>matchCentreData</code>.</li>
+              <li>Covers 4 Player Statistics tabs × 2 teams + Chalkboard.</li>
+              <li>1,429–1,608 events; 33 event types; 84 qualifiers.</li>
+              <li><strong>No xG/xA</strong> in match data → separate xG sweep.</li>
+            </ul>
+          </div>
+          <div class="panel tint-bad">
+            <h3>What we cut</h3>
+            <ul>
+              <li>138 Detailed team/player calls per stage.</li>
+              <li>Positional/Situational calls from V1.</li>
+              <li>Player pagination: <code>numberOfPlayersToPick=1000</code> turns 48 pages into 1 call (474 rows).</li>
+              <li>Derive Detailed per-90 locally in DuckDB.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px" data-reveal>
+          <div class="kicker">Visual 03 · season xG sweep budget (per 12 stages)</div>
+          <h3 style="margin:4px 0 6px">2,040 calls → 180 calls</h3>
+          <div class="budget">
+            <div class="budget-row"><div class="budget-label">Old full sweep</div><div class="budget-track"><div class="budget-fill old" style="--w:100%"></div></div><div class="budget-val">2,040</div></div>
+            <div class="budget-row"><div class="budget-label">Slim xG-only</div><div class="budget-track"><div class="budget-fill new" style="--w:8.82%"></div></div><div class="budget-val">180</div></div>
+          </div>
+          <ul style="margin-top:8px"><li>Per stage: 9 team xG + 6 player xG = 15 calls.</li><li>1,860 calls saved · 11.33× lighter.</li></ul>
+        </div>
+        <div class="grid-3" style="margin-top:14px">
+          <div class="panel"><h3>Match page</h3><ul><li>1.36–1.49 MB HTML.</li><li>134–147 KB gzip.</li><li><code>matchCentreData</code> 1.04–1.16 MB.</li></ul></div>
+          <div class="panel"><h3>Standings</h3><ul><li>Overall only for V1.</li><li>Daily snapshot grain.</li><li>Separate from match jobs.</li></ul></div>
+          <div class="panel"><h3>Pagination</h3><ul><li>Summary: 474 rows, 1 call.</li><li>Detailed: 474 rows, 1 call.</li><li><code>isMinApp=false</code> includes low-minute players.</li></ul></div>
+        </div>
+      </section>
+
+      <section class="chapter act-4" id="act-4" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 4 · Offline mock run</p><h2>Prove the mechanics before the network</h2><p class="lede">A local mock exercised the whole Phase 1 flow with real captured pages and synthetic xG feeds.</p></div>
+          <div class="ch-facts"><span class="tag">0 live calls</span><span class="tag bronze">68 Bronze files</span><span class="tag good">Resume = 0 extra fetch</span></div>
+        </header>
+        <div class="num-grid">
+          <div class="num-card"><b>4</b><span>matches · 4 leagues</span></div>
+          <div class="num-card"><b>175</b><span>player_match_stats</span></div>
+          <div class="num-card"><b>6,007</b><span>match_events</span></div>
+          <div class="num-card"><b>60/60</b><span>xG checkpoints done</span></div>
+          <div class="num-card"><b>78</b><span>standings rows · Overall</span></div>
+          <div class="num-card"><b>702 / 1,404</b><span>team / player season rows</span></div>
+          <div class="num-card"><b>882,698 B</b><span>Bronze gzip total</span></div>
+          <div class="num-card"><b>9.747 s</b><span>full mock runtime</span></div>
+        </div>
+        <div class="grid-2" style="margin-top:14px">
+          <div class="panel tint-good">
+            <h3>What it proved</h3>
+            <ul>
+              <li>Bronze → SQLite → DuckDB flow works end-to-end.</li>
+              <li>Crash resume reads raw and makes <strong>0 extra fetch calls</strong>.</li>
+              <li>Composite event key keeps collisions; BIGINT IDs fit.</li>
+              <li>xG states stay isolated; standings/season PKs work.</li>
+            </ul>
+          </div>
+          <div class="panel tint-warn">
+            <h3>What it did <em>not</em> prove</h3>
+            <ul>
+              <li><strong>xG is synthetic:</strong> shaped to contract, not observed.</li>
+              <li>Timezone offsets fixed for December (EPL +0, others +1).</li>
+              <li>No live browser/anti-bot challenge exercised.</li>
+              <li>No straight red or extra time in the 4 captures; synthetic checks cover formula.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter act-5" id="act-5" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 5 · Source research</p><h2>Three sources, three proof levels</h2><p class="lede">We scouted FotMob and Sofascore as deferred sources, then stopped at compliance and access gates.</p></div>
+          <div class="ch-facts"><span class="tag live">WhoScored: live</span><span class="tag warn">FotMob: F0 gate</span><span class="tag sofa">Sofascore: blocked</span></div>
+        </header>
+        <div class="grid-3">
+          <article class="source who">
+            <span class="tag live">VERIFIED LIVE</span>
+            <h3>WhoScored</h3>
+            <ul>
+              <li>One match HTML = match details + match centre + chalkboard.</li>
+              <li>Slugless live URL works.</li>
+              <li>Headed Edge/Patchright session required.</li>
+              <li>4-match live run completed; 16/16 data requests 200.</li>
+            </ul>
+          </article>
+          <article class="source fot">
+            <span class="tag warn">RESEARCHED · DEFERRED</span>
+            <h3>FotMob</h3>
+            <ul>
+              <li>Plain HTTP SSR works: one league HTML gives top-3 for 79 categories + 380 fixtures.</li>
+              <li>Full leaderboards = 79 static CDN JSONs; no per-player all-stats endpoint.</li>
+              <li>Match page one HTML: 47 stat rows × 3 periods, 27 shots, 26 incidents, meta.</li>
+              <li>Browser page fetch hit 403 <code>TURNSTILE_SILENT</code>; footer ToS forbids systematic use → F0 legal gate.</li>
+            </ul>
+          </article>
+          <article class="source sof">
+            <span class="tag bad">BLOCKED · UNVERIFIED PAYLOADS</span>
+            <h3>Sofascore</h3>
+            <ul>
+              <li>robots 200 via browser; allows match/API/sitemaps.</li>
+              <li>Sitemap chain downloaded; target URL pattern inferred, not found in fetched shard.</li>
+              <li>Match page redirects to Turnstile captcha; no booth bypass.</li>
+              <li>12 app-shell API calls; 69 static-JS event routes incl. shotmap/average positions/heatmaps.</li>
+              <li>No live match stats/shotmap/positional payloads captured; pass-network unsupported until verified.</li>
+            </ul>
+          </article>
+        </div>
+        <div class="callout bad"><strong>Compliance is architecture</strong>robots.txt, footer terms, captcha/WAF and no-bypass rules are treated as hard gates. A blocked source is documented, not forced.</div>
+        <div class="grid-2">
+          <div class="panel"><h3>Useful API lessons</h3><ul><li>Check embedded SSR payloads before clicking UI tabs.</li><li>Static CDN JSON can avoid browser automation.</li><li>Pagination can often be collapsed with a server parameter.</li><li>Keep provider xG models separate; never mix them.</li></ul></div>
+          <div class="panel"><h3>What stayed out of scope</h3><ul><li>Direct <code>/api/*</code> crawling on FotMob.</li><li>Sofascore match endpoints until access/licensing is permitted.</li><li>Treating static JS route templates as verified response schemas.</li></ul></div>
+        </div>
+      </section>
+
+      <section class="chapter act-6" id="act-6" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 6 · Live 4-match EPL run</p><h2>Four real matches, one browser, one afternoon</h2><p class="lede">The revised V1 flow ran live against WhoScored for four Premier League matches and three fanouts.</p></div>
+          <div class="ch-facts"><span class="tag live">16 explicit requests · all 200</span><span class="tag">77.798 s main run</span><span class="tag bronze">8.35 MB → 899 KB gzip</span></div>
+        </header>
+        <div class="tbl-wrap" data-reveal>
+          <table>
+            <thead><tr><th>Match ID</th><th>Fixture</th><th class="num">Score</th><th>Venue / Attendance</th><th>Referee</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">1983694</td><td>Arsenal vs Man Utd</td><td class="num">3–2</td><td>Emirates Stadium / 60,259</td><td>Jarred Gillett</td></tr>
+              <tr><td class="mono">1983700</td><td>Brighton vs Ipswich</td><td class="num">4–0</td><td>American Express Stadium / 31,660</td><td>Adam Herczeg</td></tr>
+              <tr><td class="mono">1983719</td><td>Sunderland vs Crystal Palace</td><td class="num">2–2</td><td>Stadium of Light / 43,559</td><td>Andy Madley</td></tr>
+              <tr><td class="mono">1983703</td><td>Chelsea vs Aston Villa</td><td class="num">0–2</td><td>Stamford Bridge / 39,699</td><td>John Brooks</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-4" style="margin-top:14px">
+          <div class="num-card"><b>159</b><span>event-derived player rows</span></div>
+          <div class="num-card"><b>6,207</b><span>match events</span></div>
+          <div class="num-card"><b>20</b><span>Overall standings rows</span></div>
+          <div class="num-card"><b>474</b><span>Player Summary rows</span></div>
+          <div class="num-card"><b>2,260</b><span>player xG rows · 6 states</span></div>
+          <div class="num-card"><b>20</b><span>team xG rows · 1/9 states</span></div>
+          <div class="num-card"><b>16</b><span>Bronze gzip artifacts</span></div>
+          <div class="num-card"><b>296 / 260</b><span>browser responses / aborted assets</span></div>
+        </div>
+        <div class="grid-3" style="margin-top:14px">
+          <div class="panel tint-live"><h3>Match details + centre</h3><ul><li>One match HTML per match.</li><li>0 additional match-centre feed calls.</li><li>159 player rows, 6,207 events.</li><li>Arsenal vs Man Utd: 1,594 events; Chelsea vs Aston Villa: 1,514.</li></ul></div>
+          <div class="panel tint-good"><h3>Competition table</h3><ul><li>One stage page.</li><li>20 Overall rows, snapshot 2026-12-23.</li><li>Top: Arsenal 37 pts, Man City 31, Brighton 30, Liverpool 29.</li></ul></div>
+          <div class="panel tint-bronze"><h3>Player + team tables</h3><ul><li>Summary: 474 rows in 1 batched call.</li><li>Player xG: 6 states → 2,260 rows.</li><li>Team xG: partial 1/9 states → 20 rows, ΣxG 538.007.</li></ul></div>
+        </div>
+        <div class="packet-track" aria-hidden="true" style="margin-top:16px"><div class="packet"></div></div>
+        <div class="callout"><strong>Request ledger</strong>1 fixtures + 4 matches + 1 standings + 1 player page + 1 Summary + 6 player xG + 1 team page + 1 team xG = <strong>16 explicit requests</strong>. All returned HTTP 200.</div>
+      </section>
+
+      <section class="chapter act-7" id="act-7" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 7 · Live surprises</p><h2>Real data talks back</h2><p class="lede">The live run found failures the mock could not. Each was recorded, fixed or bounded — never smoothed over.</p></div>
+          <div class="ch-facts"><span class="tag bad">6 live findings</span><span class="tag good">Fixes verified</span></div>
+        </header>
+        <div class="fix-grid">
+          <div class="problem">
+            <div class="prob-head"><span class="dot">1</span><h3>Same player ID, two teams</h3></div>
+            <ul><li>Summary: 5 duplicate IDs across teams (10 rows).</li><li>Overall xG: 2 duplicate IDs across teams.</li><li>Old player-only PK would drop/ collide rows.</li></ul>
+            <div class="fix-line"><span class="arrow">FIX →</span> add <code>whoscored_team_id</code> to both player-season PKs.</div>
+          </div>
+          <div class="problem">
+            <div class="prob-head"><span class="dot">2</span><h3>Standings arrived empty</h3></div>
+            <ul><li>Raw SSR response had table shell but 0 body rows.</li><li>Rows appeared only after JS rendered.</li><li>Saving raw response alone would fail parsing.</li></ul>
+            <div class="fix-line"><span class="arrow">FIX →</span> wait for <code>#standings-25544-content tr[data-team-id]</code>; store final DOM as Bronze.</div>
+          </div>
+          <div class="problem">
+            <div class="prob-head"><span class="dot">3</span><h3>Team xG only half-arrived</h3></div>
+            <ul><li>Overall/all_for worked: 20 teams, ΣxG 538.007.</li><li>Home/Away/penalty-excluded returned HTTP 200 soft-404.</li><li>8 states missing; stopped without retry loop.</li></ul>
+            <div class="fix-line"><span class="arrow">FIX →</span> record partial status; only keep successful checkpoint; do not present 1/9 as complete.</div>
+          </div>
+          <div class="problem">
+            <div class="prob-head"><span class="dot">4</span><h3>Two events, one source ID</h3></div>
+            <ul><li>Chelsea–Villa: 1,514 events, 1,513 distinct IDs.</li><li><code>3011955239</code> appears at seq 493 (Aerial) and seq 11388 (OffsideGiven).</li><li>Player-only/event-only key loses one row.</li></ul>
+            <div class="fix-line"><span class="arrow">FIX →</span> keep composite key <code>(match_id, source_event_id, source_event_seq)</code>.</div>
+          </div>
+          <div class="problem">
+            <div class="prob-head"><span class="dot">5</span><h3>Card with no player</h3></div>
+            <ul><li>Palace 40′ yellow: <code>player_id = NULL</code>.</li><li>Still a team card event; don't guess a player.</li><li>Excluded from player card totals.</li></ul>
+            <div class="fix-line"><span class="arrow">FIX →</span> preserve null player ID; show event as unattributed.</div>
+          </div>
+          <div class="problem">
+            <div class="prob-head"><span class="dot">6</span><h3>Two request ledgers</h3></div>
+            <ul><li>Main-run log: 14 explicit requests; 296 responses / 260 aborted.</li><li>Merged trace: 16 explicit requests after team follow-up.</li><li>77.798 s is main-run runtime only.</li></ul>
+            <div class="fix-line"><span class="arrow">FIX →</span> label main-run snapshot vs merged trace; future runs emit one ledger.</div>
+          </div>
+        </div>
+        <div class="callout"><strong>Not every oddity is a bug</strong>7 substitutes at 90′ get 0 regulation minutes with <code>appeared = true</code>; 37 unused bench players have <code>final_rating = NULL</code>. This matches the expected minute rule.</div>
+      </section>
+
+      <section class="chapter act-8" id="act-8" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Act 8 · Viability &amp; lock-in</p><h2>Fix, rerun, freeze the evidence</h2><p class="lede">The fixes were applied to mock and live code, checked with tests, and replayed against frozen live artifacts.</p></div>
+          <div class="ch-facts"><span class="tag good">overall_viable = true</span><span class="tag">80 tests</span><span class="tag">Senior sign-off requested</span></div>
+        </header>
+        <div class="grid-2">
+          <div class="panel tint-good">
+            <h3>After-fix mock rerun</h3>
+            <ul>
+              <li>9.665 s · 0 network calls.</li>
+              <li>175 player rows · 6,007 events · 78 standings rows.</li>
+              <li>702 team xG · 1,404 player xG · 60/60 checkpoints done.</li>
+              <li>Crash resume: 1 raw read, <strong>0 extra fetches</strong>.</li>
+              <li>Team-qualified player-season PK confirmed in DuckDB.</li>
+            </ul>
+          </div>
+          <div class="panel tint-live">
+            <h3>Frozen live run re-check</h3>
+            <ul>
+              <li>16/16 data requests 200; 8 checkpoints done.</li>
+              <li>474 Summary + 2,260 xG rows preserved with team-qualified PKs.</li>
+              <li>DOM standings parse: 20 rows / 20 teams (raw SSR = 0).</li>
+              <li>Collision pair preserved; null-player card preserved.</li>
+              <li>Team xG recorded as partial: 1 state, 20 rows.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="tbl-wrap" style="margin-top:14px" data-reveal>
+          <table>
+            <thead><tr><th>Check</th><th>Before fixes</th><th>After fixes</th><th>Verdict</th></tr></thead>
+            <tbody>
+              <tr><td>Summary rows</td><td>PK collision risk</td><td>474 rows preserved, team-qualified PK</td><td><span class="tag good">viable</span></td></tr>
+              <tr><td>Player xG rows</td><td>PK collision risk</td><td>2,260 rows preserved, team-qualified PK</td><td><span class="tag good">viable</span></td></tr>
+              <tr><td>Standings capture</td><td>raw SSR = 0 rows</td><td>rendered DOM = 20 rows</td><td><span class="tag good">viable</span></td></tr>
+              <tr><td>Team xG</td><td>8 states soft-404</td><td>1/9 state recorded as partial</td><td><span class="tag warn">partial, bounded</span></td></tr>
+              <tr><td>Event collision / null card</td><td>composite required</td><td>both preserved honestly</td><td><span class="tag good">viable</span></td></tr>
+              <tr><td>Production adapter</td><td>demo script imports mock helpers</td><td>still next step; sign-off requested</td><td><span class="tag warn">open</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-3" style="margin-top:14px">
+          <div class="panel"><h3>Lock in #1</h3><ul><li>Team-qualified PKs into production DDL + tests.</li><li>Decide if duplicate IDs are source mapping issue or valid two-team rows.</li></ul></div>
+          <div class="panel"><h3>Lock in #2</h3><ul><li>Standings Bronze = final rendered DOM; label it clearly.</li><li>Keep composite event key and null-player rule.</li></ul></div>
+          <div class="panel"><h3>Next build</h3><ul><li>ADR + senior sign-off.</li><li>Move live fetching/parsing into <code>src/dataderby</code>.</li><li>Resolve team xG state params or accept Overall-only.</li></ul></div>
+        </div>
+        <div class="callout good"><strong>Evidence for senior review</strong><a href="v1-live-fixes-viability.md">v1-live-fixes-viability.md</a> · <a href="v1-live-4match-run.md">v1-live-4match-run.md</a> · <code>fix_viability.json</code> · <code>mock_run_after_live_fixes/</code></div>
+      </section>
+
+      <section class="chapter act-glossary" id="glossary" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Reference · plain English</p><h2>No jargon without a translation</h2><p class="lede">Say these in simple words when an interviewer asks “what does that mean?”</p></div>
+        </header>
+        <div class="glossary">
+          <div class="term"><b>Bronze</b><span>Raw downloaded bytes, gzipped and hashed. The replayable source of truth.</span></div>
+          <div class="term"><b>SQLite WAL</b><span>Small operational database: job state + append-only event history. WAL = safe concurrent reads/writes.</span></div>
+          <div class="term"><b>DuckDB</b><span>Columnar analytics database for querying players, events, standings and season stats.</span></div>
+          <div class="term"><b>Idempotent upsert</b><span>Running the same write again lands on the same rows; no duplicates.</span></div>
+          <div class="term"><b>Crash-safe ordering</b><span>Land raw → mark fetched → commit analytics → mark parsed. Restart resumes from the right step.</span></div>
+          <div class="term"><b>Fanout</b><span>One source fetch feeding several outputs: e.g. match HTML → details + players + events.</span></div>
+          <div class="term"><b>xG / xA</b><span>Expected goals / expected assists: probability-based shot/pass quality metrics from a provider.</span></div>
+          <div class="term"><b>Patchright</b><span>Browser automation library used with a real Edge session; it was not used to bypass captchas.</span></div>
+          <div class="term"><b>robots.txt / ToS</b><span>Site crawling rules and terms of service. Treat them as gates, not suggestions.</span></div>
+          <div class="term"><b>Turnstile</b><span>Cloudflare human-verification challenge. When it appeared, the probe stopped.</span></div>
+          <div class="term"><b>Composite key</b><span>A primary key made of several columns, e.g. match + event ID + event sequence.</span></div>
+          <div class="term"><b>Soft-404</b><span>HTTP status 200 but the body/redirect is an error page. Always inspect content and URL.</span></div>
+          <div class="term"><b>SSR vs DOM</b><span>SSR is the server's raw HTML; DOM is what the browser shows after JavaScript runs.</span></div>
+          <div class="term"><b>Partial result</b><span>Some states worked and some failed; stored as partial with the missing states named.</span></div>
+        </div>
+      </section>
+
+      <section class="chapter act-interview" id="interview" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Interview room</p><h2>Explain it like an engineer, not a press release</h2><p class="lede">Short answers with numbers, one honest limitation, and a lesson. Expand a question to practise.</p></div>
+          <div class="ch-facts"><span class="tag sofa">24 Q&amp;A cards</span><span class="tag">90-second pitch</span></div>
+        </header>
+        <div class="pitch">
+          <h3>The 90-second pitch</h3>
+          <ol>
+            <li><strong>Context:</strong> I rebuilt a football-data scraping pipeline as a local V1 with one worker, SQLite ops, Bronze gzip raw files and DuckDB analytics.</li>
+            <li><strong>Problem:</strong> source calls were expensive and fragile. I proved one match page already held all match stats and events, then cut the season sweep from 2,040 calls to 180 — 91% fewer.</li>
+            <li><strong>Proof:</strong> I first ran an offline mock, then a live run on four Premier League matches with 16 data requests, 159 player rows and 6,207 events. I also documented FotMob and Sofascore with clear compliance gates.</li>
+            <li><strong>Surprise:</strong> live data exposed duplicate player IDs across teams and an empty standings table in raw HTML. I fixed the primary keys and waited for the rendered DOM, then reran the mock and verified against frozen live data.</li>
+            <li><strong>Lesson:</strong> reliability came from ordering and replayable raw bytes first. Requests and complexity were cut deliberately, not by hiding failures.</li>
+          </ol>
+        </div>
+        <div class="qa-tools">
+          <input class="qa-search" id="qaSearch" type="search" placeholder="Search questions or keywords (e.g. crash, PK, FotMob, robots)…" aria-label="Search interview questions">
+          <button class="ctrl" id="qaOpen" type="button">Expand all</button>
+          <button class="ctrl" id="qaClose" type="button">Collapse all</button>
+          <span class="small" id="qaCount">24 questions</span>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag live">G1</span> Project &amp; architecture</h3>
+          <details class="qa"><summary>Tell me about this project.</summary><div class="a">
+            <ul><li>It's a local data-engineering pipeline for football match data: one worker scrapes WhoScored, stores raw gzip HTML in Bronze, tracks jobs in SQLite WAL, and upserts analytics into DuckDB.</li><li>I rebuilt it from a heavier legacy design, then proved it offline with a 4-league mock and live with 4 Premier League matches.</li><li>Main result: 2,040 → 180 season-sweep calls (91.18% fewer), with crash-safe replay from raw bytes.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What was the hardest part?" → live data quality: duplicate player IDs and DOM-rendered standings, not the happy-path scraping.</div>
+            <div class="dont">Don't say: "It's a production scraper for all leagues." It's a verified local V1 demo; production adapter and sign-off are next.</div>
+          </div></details>
+          <details class="qa"><summary>Why did you choose a local-only, single-PC design?</summary><div class="a">
+            <ul><li>The workload is small: roughly 2,500 matches per season, and one worker clears a 10–25 match burst in minutes.</li><li>Reliability comes from simple ordering and replayable raw files — not more services or cloud infrastructure.</li><li>Local-only keeps costs near zero and avoids distributing session-bound scraping across machines.</li></ul>
+            <div class="push"><strong>If they push:</strong> "When would you scale out?" → when throughput or multi-writer concurrency becomes the bottleneck; then add a queue/workers behind the same contracts.</div>
+            <div class="dont">Don't overclaim: cloud Architecture B was deliberately rejected, not forgotten.</div>
+          </div></details>
+          <details class="qa"><summary>Why three stores: SQLite, Bronze files and DuckDB?</summary><div class="a">
+            <ul><li><strong>SQLite</strong> owns operational state: job rows and append-only transition history in one transaction.</li><li><strong>Bronze gzip files</strong> own raw evidence: atomic write, SHA-256, never overwritten; replay on parser failure.</li><li><strong>DuckDB</strong> owns analytics: natural-key upserts for players, events, standings and season stats.</li><li>The rule: raw lands before parse; DuckDB commits before SQLite marks parsed.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why no two-phase commit?" → idempotent writes + replayable raw make the lopsided ordering simpler and testable.</div>
+            <div class="dont">Don't say: "DuckDB is the operational database." SQLite owns lifecycle.</div>
+          </div></details>
+          <details class="qa"><summary>What is a “fanout” in your pipeline?</summary><div class="a">
+            <ul><li>One source request feeding several outputs.</li><li>Example: one match HTML gives match details, 159 player-match rows and 6,207 events across four matches — with zero extra match-centre feed calls.</li><li>Season fanouts are separate: competition standings from one stage page; player Summary 1 call; player xG 6 states; team xG partial 1 state.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why not scrape each UI tab?" → the feed behind tabs was broken/season-only; the embedded document already contains the data.</div>
+            <div class="dont">Don't imply every fanout came from zero calls: only match details + match centre share one document.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag sqlite">G2</span> Reliability &amp; crash safety</h3>
+          <details class="qa"><summary>How do you ensure crash safety without distributed transactions?</summary><div class="a">
+            <ul><li>Order the steps so a crash always leaves a safe repeatable state.</li><li>Land raw Bronze + hash → SQLite <code>fetched</code> → parse/upsert DuckDB → SQLite <code>parsed</code>.</li><li>If restart sees <code>fetched</code>, it re-parses verified raw bytes instead of fetching again.</li><li>If crash happens after DuckDB commit, the idempotent upsert can run again safely.</li></ul>
+            <div class="push"><strong>If they push:</strong> prove it → mock crash test showed 1 raw read and 0 extra fetch calls on resume.</div>
+            <div class="dont">Don't say: "We use a distributed transaction or two-phase commit." We don't.</div>
+          </div></details>
+          <details class="qa"><summary>What happens if parsing fails after the file is downloaded?</summary><div class="a">
+            <ul><li>The raw gzip stays in Bronze and SQLite keeps the checkpoint/job in <code>fetched</code> with <code>raw_path</code> and SHA-256.</li><li>Parse attempts are counted; a resumed run reads the raw artifact, verifies hash, and retries parsing locally.</li><li>In the mock xG sweep: 60 pending → 59 done + 1 fetched after injected failure → 60 done; extra fetch calls = 0.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What if the raw checksum fails?" → raise/keep raw, don't silently parse corrupt bytes.</div>
+            <div class="dont">Don't conflate parse failure with fetch failure: download succeeded, so don't re-fetch.</div>
+          </div></details>
+          <details class="qa"><summary>How do retries and failures differ?</summary><div class="a">
+            <ul><li>Transient fetch/parse errors retry with backoff up to a max attempt count.</li><li>Terminal/permanent failures stop and surface a classified error code.</li><li>A match not finished at the first check is deferred 10 minutes, not marked failed.</li><li>Stale <code>in_progress</code> leases reset to pending after 10 minutes with an event.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Where is backoff stored?" → SQLite <code>next_check_at</code> and attempt counters.</div>
+            <div class="dont">Don't say retries are infinite; they have caps and terminal states.</div>
+          </div></details>
+          <details class="qa"><summary>What does idempotent mean in your pipeline?</summary><div class="a">
+            <ul><li>Running the same write twice leaves the same logical rows.</li><li>Match upserts delete that match's old player/event rows and insert the new set inside one DuckDB transaction.</li><li>Season slices replace by snapshot/stage/field/filter key — crucial because multiple xG states share a table.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why delete then insert?" → scoped replacement prevents stale rows if a corrected payload drops a player.</div>
+            <div class="dont">Don't forget: team-qualified PK is required for live duplicate player IDs.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag bronze">G3</span> Scraping, efficiency &amp; ethics</h3>
+          <details class="qa"><summary>How did you cut 2,040 calls to 180?</summary><div class="a">
+            <ul><li>Cut 138 Detailed team/player calls per stage: compute per-90 aggregates locally from match events.</li><li>Cut Positional/Situational calls from V1.</li><li>Keep only xG states absent from match data: team 9 + player 6 = 15 calls/stage.</li><li>For players, <code>numberOfPlayersToPick=1000&page=1&isMinApp=false</code> returns all 474 rows in one call instead of 48 pages.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What did you lose?" → nothing from match data; you gain local flexibility for Detailed stats, while accepting provider xG model limits.</div>
+            <div class="dont">Don't say "I reduced requests by 91% and got all data for free." Name what was cut and why it's acceptable.</div>
+          </div></details>
+          <details class="qa"><summary>Why fetch one match page instead of clicking every stats tab?</summary><div class="a">
+            <ul><li>Probes showed the match HTML embeds <code>matchCentreData</code>, which contains all player stats and chalkboard events.</li><li>The official per-tab feed returned a soft-404 or season data; clicking tabs adds requests without adding data.</li><li>One document per match gives details + centre + events with 0 extra feed calls.</li></ul>
+            <div class="push"><strong>If they push:</strong> "How did you verify?" → one HTML parsed into 159 player rows and 6,207 events across 4 live matches; event goals reconcile with final scores.</div>
+            <div class="dont">Don't claim the UI feed works; it didn't for match stats.</div>
+          </div></details>
+          <details class="qa"><summary>How did you handle anti-bot, robots and site access?</summary><div class="a">
+            <ul><li>Read robots.txt first; respect disallow rules and terms.</li><li>WhoScored: single headed Edge/Patchright session, offscreen, route aborts, ~4.5 s navigation and ~2.5 s feed pacing, stop on gate/403/429.</li><li>FotMob: plain HTTP SSR + static CDN path; browser hit 403 <code>TURNSTILE_SILENT</code>; footer ToS forbids systematic use → F0 legal gate, deferred.</li><li>Sofascore: robots allowed, but match page redirected to Turnstile captcha. We stopped; no bypass, no forged token/cookie.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Can you bypass captcha?" → No; we treat it as a hard stop and document the blocked source.</div>
+            <div class="dont">Don't say "Patchright bypasses anti-bot." We used a normal browser session following rules.</div>
+          </div></details>
+          <details class="qa"><summary>What did you learn about FotMob and Sofascore?</summary><div class="a">
+            <ul><li><strong>FotMob:</strong> one league HTML gives top-3 for 79 stat categories + 380 fixtures; full leaderboards need 79 static CDN JSONs. One match HTML gives 47 team stat rows × 3 periods, 27 shots and 26 events.</li><li><strong>FotMob gate:</strong> `/api/*` disallowed by robots, CDN robots return 403, and terms forbid systematic use; implementation deferred pending F0 approval.</li><li><strong>Sofascore:</strong> sitemap chain downloadable; match data blocked by captcha; 69 static-JS event routes include shotmap/average-positions/heatmaps, but live response schemas/coordinates are unverified.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Which source would you add next?" → FotMob only after legal/compliance approval; likely as enrichment for xG/xGOT/physical/attendance, not replacement.</div>
+            <div class="dont">Don't claim Sofascore shotmap payloads were captured — they were not.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag bad">G4</span> Live data quality &amp; hard bugs</h3>
+          <details class="qa"><summary>Tell me about the hardest bug you found.</summary><div class="a">
+            <ul><li>Live player tables had the same <code>whoscored_player_id</code> on two different teams: 5 IDs in Summary (10 rows) and 2 in xG tables.</li><li>The proposed primary key used player ID only, so DuckDB raised a constraint violation.</li><li>I verified the rows were distinct teams, extended the PK with <code>whoscored_team_id</code> for both season tables, and added regression tests.</li><li>Rerun and frozen-data verification preserved all 474 Summary and 2,260 xG rows.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Was the source wrong?" → possibly a source mapping quirk; we preserve both team-qualified rows and opened a data-quality question instead of guessing.</div>
+            <div class="dont">Don't hide it as "dedupe": we did not drop rows; we changed the identity key.</div>
+          </div></details>
+          <details class="qa"><summary>Why did the standings table need a browser-rendered DOM?</summary><div class="a">
+            <ul><li>The raw SSR response contained the table shell but an empty <code>tbody</code> — 0 rows.</li><li>Rows appeared only after JavaScript rendered <code>#standings-25544-content tr[data-team-id]</code>.</li><li>I waited for that selector, captured final DOM HTML as Bronze, and parsed 20 rows / 20 teams.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Is replay safe?" → yes, if Bronze is labelled final DOM and parser expects it; raw SSR alone is insufficient.</div>
+            <div class="dont">Don't call the DOM artifact "raw server HTML." It's the rendered page HTML.</div>
+          </div></details>
+          <details class="qa"><summary>Why was team xG only partially captured?</summary><div class="a">
+            <ul><li>Overall/all_for worked: 20 teams, ΣxG 538.007 (Brighton top at 35.3853).</li><li>Home/Away and penalty-excluded follow-ups returned HTTP 200 but redirected to a WhoScored 404 page (soft-404).</li><li>I stopped, removed the pending checkpoint, and recorded <code>team_table.status = partial</code>; 8 states are missing.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why not retry forever?" → polite scraping requires stop rules; unresolved source parameters are an open item, not a reason to hammer.</div>
+            <div class="dont">Don't present 1/9 team states as a full xG sweep.</div>
+          </div></details>
+          <details class="qa"><summary>What did you do about event collisions and missing player IDs?</summary><div class="a">
+            <ul><li>Chelsea–Aston Villa had 1,514 events but 1,513 distinct source IDs: <code>3011955239</code> at seq 493 (Aerial) and seq 11388 (OffsideGiven).</li><li>The composite key <code>(match_id, source_event_id, source_event_seq)</code> preserved both rows.</li><li>A Palace 40′ yellow card had <code>player_id = NULL</code>; I kept it as an unattributed team card and excluded it from player totals rather than guessing.</li></ul>
+            <div class="push"><strong>If they push:</strong> "How did you test?" → duplicate pair and null card queried directly from the frozen DuckDB and included in viability checks.</div>
+            <div class="dont">Don't assign the null card to a nearby player to make the table tidy.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag duck">G5</span> Testing &amp; evidence</h3>
+          <details class="qa"><summary>How do you know the pipeline works?</summary><div class="a">
+            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Show evidence" → frozen trace, SQLite/DuckDB, Bronze hashes, and validation scripts.</div>
+            <div class="dont">Don't say "it's tested" without naming the levels: unit/contract, offline integration, frozen live verification.</div>
+          </div></details>
+          <details class="qa"><summary>What did the mock deliberately not prove?</summary><div class="a">
+            <ul><li>xG values were synthetic; they proved schema/flow, not model accuracy.</li><li>Timezone offsets were fixed assumptions for December.</li><li>No live anti-bot/browser challenge; no straight red/extra-time captures (synthetic minute checks covered formula).</li></ul>
+            <div class="push"><strong>If they push:</strong> "Then why mock at all?" → it isolated contract and crash logic cheaply before spending live requests.</div>
+            <div class="dont">Don't cite mock xG as real team xG.</div>
+          </div></details>
+          <details class="qa"><summary>How did you verify the live fixes?</summary><div class="a">
+            <ul><li>Reran the offline mock after the DDL change: same counts, 9.665 s, 0 network, 60/60 checkpoints.</li><li>Replayed frozen live artifacts: 474 Summary + 2,260 xG rows, DOM standings 20 rows, both collision rows, null card, partial team xG.</li><li>Added 3 regression tests; suite is 80 passing.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why not rerun live?" → fixes were schema/capture logic; frozen live bytes already contain the failure cases, so verification needs no extra requests.</div>
+            <div class="dont">Don't claim the live network run was repeated unnecessarily; we verified against frozen live data plus offline rerun.</div>
+          </div></details>
+          <details class="qa"><summary>What would you not claim in an interview?</summary><div class="a">
+            <ul><li>That FotMob or Sofascore integration is done; both are research-only/deferred.</li><li>That live fetching is in production code; demo scripts still import mock helpers.</li><li>That all 15 xG states work live; team xG is 1/9 states (partial).</li><li>That Patchright bypassed captcha; it didn't.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What is the most honest status?" → verified local V1 demo; production adapter + ADR sign-off are next.</div>
+            <div class="dont">Don't mix WhoScored, FotMob and Sofascore xG values into one metric.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag good">G6</span> Production readiness &amp; next steps</h3>
+          <details class="qa"><summary>What is missing before this is production-ready?</summary><div class="a">
+            <ul><li>Move live fetching/parsing out of demo scripts into <code>src/dataderby</code> behind the existing Fetcher seam.</li><li>Get senior sign-off / ADR for team-qualified PKs, rendered-DOM standings capture and partial team xG policy.</li><li>Resolve duplicate player ID meaning and team xG Home/Away parameters.</li><li>Run scheduler/runbook on one real matchday and monitor request/error metrics.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What would you do first?" → write the ADR and move the adapter with tests; then one-stage acceptance run.</div>
+            <div class="dont">Don't call the demo script "production code."</div>
+          </div></details>
+          <details class="qa"><summary>How would you scale to more leagues/matches?</summary><div class="a">
+            <ul><li>Reuse one browser context per run; keep pacing/jitter and stop rules.</li><li>Poll at <code>kickoff + 125 min</code>; defer unfinished matches 10 min.</li><li>Season sweeps checkpoint per state; add workers only if throughput becomes the bottleneck.</li><li>Keep raw replay and idempotent upserts so retries remain safe.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Estimate storage?" → live match HTML ~122–129 KB gzip; 4 matches ~502 KB gzip; scale linearly with matches.</div>
+            <div class="dont">Don't propose parallel browsers from one IP to go faster; that risks blocks.</div>
+          </div></details>
+          <details class="qa"><summary>Tell me about a trade-off you made.</summary><div class="a">
+            <ul><li>Local-only over cloud: less infrastructure, simpler reliability; trade-off is no horizontal scale.</li><li>Cut 138 Detailed calls: lower ban risk and traffic; trade-off is relying on local DuckDB calculations from events.</li><li>Store final DOM for standings: enables parsing but replay must expect DOM, not raw SSR.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Which one would you revisit?" → move live adapter into production and confirm whether team xG splits are genuinely unavailable.</div>
+            <div class="dont">Don't frame trade-offs as purely wins; name the cost.</div>
+          </div></details>
+          <details class="qa"><summary>Tell me about a failure or surprise and what you learned.</summary><div class="a">
+            <ul><li>Live run broke on duplicate player IDs: the mock had never seen cross-team duplicates.</li><li>Standings raw HTML looked fine but had zero rows until JavaScript rendered.</li><li>Team xG returned HTTP 200 error redirects for most states.</li><li>Lesson: test against real data early, inspect content/status carefully, preserve raw evidence, and record partials and open items plainly.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What did that change in your design?" → team-qualified keys, DOM capture requirement, explicit partial-result policy, regression tests.</div>
+            <div class="dont">Don't turn it into a heroic story of forcing blocked data; the stop rules mattered.</div>
+          </div></details>
+        </div>
+
+        <div class="grid-2" style="margin-top:18px">
+          <div class="panel tint-good">
+            <h3>Questions to ask the interviewer</h3>
+            <ul>
+              <li>What does "production-ready" mean here for data quality vs uptime?</li>
+              <li>How do you handle licensed data sources and anti-bot constraints?</li>
+              <li>Where are pipeline failures surfaced to operators?</li>
+              <li>Which storage/runtime constraints matter most in your stack?</li>
+              <li>How do you decide when to refactor vs add a service?</li>
+              <li>What does a strong data-quality incident review look like?</li>
+            </ul>
+          </div>
+          <div class="panel tint-bad">
+            <h3>Red flags to avoid</h3>
+            <ul>
+              <li>Saying Patchright bypassed captcha/Cloudflare.</li>
+              <li>Calling mock xG "real" or mixing provider xG models.</li>
+              <li>Claiming FotMob gives all full stats in one request.</li>
+              <li>Claiming Sofascore shotmap payloads were captured.</li>
+              <li>Hiding the team xG partial result or duplicate IDs.</li>
+              <li>Calling the demo script production-ready.</li>
+              <li>Saying one request returns every table/stat.</li>
+              <li>Ignoring robots.txt/terms or suggesting retries against blocks.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter act-living" id="living" data-reveal>
+        <header class="ch-head">
+          <div><p class="kicker">Living documentary</p><h2>A living documentary, not a monument</h2><p class="lede">Every meaningful change should update this book so the story stays current for engineers and interviews.</p></div>
+          <div class="ch-facts"><span class="tag bronze">Update on every evolution</span></div>
+        </header>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Update this book when</h3>
+            <ul>
+              <li>A new phase, source or major fix lands.</li>
+              <li>A schema/architecture decision is locked in (add an ADR link).</li>
+              <li>A live failure or data-quality surprise appears.</li>
+              <li>A benchmark/request-budget number changes.</li>
+              <li>You find a lesson worth telling in an interview.</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Update checklist</h3>
+            <ul>
+              <li>Add/change the act/timeline card with numbers.</li>
+              <li>Update a visual or add a new one.</li>
+              <li>Refresh glossary/Q&amp;A/red flags if the lesson changes.</li>
+              <li>Keep it offline/self-contained and validate links.</li>
+              <li>Mirror the change in detailed reports and indexes.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout"><strong>Rule in AGENTS.md</strong>The repository's AGENTS.md instructs every contributor to update this HTML book in the same change as any meaningful evolution. The book is linked from README.md and docs/reports/README.md.</div>
+        <div class="panel" style="margin-top:12px">
+          <h3>Evidence shelf</h3>
+          <ul>
+            <li><a href="v1-local-architecture.md">V1 local architecture</a> · <a href="v1-phase0-hardening.md">Phase 0 hardening</a> · <a href="v1-scraping-endpoint-matrix.md">Scraping endpoint matrix</a></li>
+            <li><a href="v1-mock-run.md">Mock run</a> · <a href="v1-live-4match-run.md">Live 4-match run</a> · <a href="v1-live-fixes-viability.md">Fixes &amp; viability review</a></li>
+            <li><a href="v1-fotmob-research.md">FotMob research</a> · <a href="v1-sofascore-research.md">Sofascore research</a> · <a href="README.md">Report index</a></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  root.classList.add('js');
+  var savedTheme=null,savedFont=null;
+  try{savedTheme=localStorage.getItem('dd-evo-theme');savedFont=localStorage.getItem('dd-evo-font');}catch(e){}
+  if(savedTheme==='night'){root.setAttribute('data-theme','night');}
+  var themeBtn=document.getElementById('themeBtn');
+  function paintTheme(){themeBtn.textContent=root.getAttribute('data-theme')==='night'?'Paper':'Night';}
+  paintTheme();
+  themeBtn.addEventListener('click',function(){
+    var next=root.getAttribute('data-theme')==='night'?'paper':'night';
+    root.setAttribute('data-theme',next);paintTheme();
+    try{localStorage.setItem('dd-evo-theme',next);}catch(e){}
+  });
+  var fontScale=savedFont?parseFloat(savedFont):1;
+  function applyFont(){document.body.style.fontSize=(15.5*fontScale).toFixed(2)+'px';}
+  applyFont();
+  document.getElementById('fontUp').addEventListener('click',function(){fontScale=Math.min(1.25,fontScale+0.06);applyFont();try{localStorage.setItem('dd-evo-font',String(fontScale));}catch(e){}});
+  document.getElementById('fontDown').addEventListener('click',function(){fontScale=Math.max(0.88,fontScale-0.06);applyFont();try{localStorage.setItem('dd-evo-font',String(fontScale));}catch(e){}});
+  document.getElementById('topBtn').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+  var progress=document.getElementById('progress');
+  function onScroll(){
+    var h=document.documentElement.scrollHeight-window.innerHeight;
+    progress.style.width=(h>0?Math.min(100,Math.max(0,window.scrollY/h*100)):0)+'%';
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+  var tocLinks=Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+  var sections=tocLinks.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));}).filter(Boolean);
+  if('IntersectionObserver' in window){
+    var spy=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          var id=en.target.id;
+          tocLinks.forEach(function(a){a.classList.toggle('active',a.getAttribute('href')==='#'+id);});
+        }
+      });
+    },{rootMargin:'-20% 0px -65% 0px',threshold:0.01});
+    sections.forEach(function(s){spy.observe(s);});
+    var revealObs=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');revealObs.unobserve(en.target);}});
+    },{threshold:0.08});
+    Array.prototype.forEach.call(document.querySelectorAll('[data-reveal]'),function(el){revealObs.observe(el);});
+  }else{
+    Array.prototype.forEach.call(document.querySelectorAll('[data-reveal]'),function(el){el.classList.add('in');});
+  }
+  var qaSearch=document.getElementById('qaSearch'),qaCount=document.getElementById('qaCount');
+  var qas=Array.prototype.slice.call(document.querySelectorAll('details.qa'));
+  qaCount.textContent=qas.length+' questions';
+  function filterQa(){
+    var q=(qaSearch.value||'').trim().toLowerCase();
+    var shown=0;
+    qas.forEach(function(d){
+      var txt=d.textContent.toLowerCase();
+      var match=!q||txt.indexOf(q)>=0;
+      d.classList.toggle('hidden',!match);
+      if(match){shown++; if(q){d.open=true;}}
+    });
+    qaCount.textContent=(q?shown+' of ':'')+qas.length+' questions';
+  }
+  qaSearch.addEventListener('input',filterQa);
+  document.getElementById('qaOpen').addEventListener('click',function(){qas.forEach(function(d){if(!d.classList.contains('hidden'))d.open=true;});});
+  document.getElementById('qaClose').addEventListener('click',function(){qas.forEach(function(d){d.open=false;});});
+})();
+</script>
+</body>
+</html>
