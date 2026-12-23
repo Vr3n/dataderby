@@ -1,5 +1,6 @@
 """Atomic local Bronze landing for raw WhoScored payloads."""
 
+import gzip
 import hashlib
 import json
 import os
@@ -103,6 +104,39 @@ def land_raw(
         relative_path=final_path.relative_to(root).as_posix(),
         sha256=digest,
         byte_count=len(payload),
+    )
+
+
+def land_gzip_raw(
+    data_dir: Path,
+    whoscored_match_id: int,
+    payload: bytes,
+    *,
+    captured_at: datetime,
+    validator: Callable[[bytes], None] = validate_payload_bytes,
+) -> RawArtifact:
+    """Validate and atomically land one gzipped raw HTML payload.
+
+    The validator receives the uncompressed source bytes before anything is
+    written. ``RawArtifact.sha256`` is the SHA-256 of the stored gzip bytes so
+    ``read_raw`` can verify the exact Bronze file without recompressing.
+    """
+    root = data_dir.resolve()
+    validator(payload)
+    stamp = captured_at.astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    final_path = (
+        root / "bronze" / "whoscored" / f"match_id={whoscored_match_id}" / f"{stamp}.html.gz"
+    )
+    if final_path.exists():
+        raise FileExistsError(final_path)
+    compressed = gzip.compress(payload, mtime=0)
+    write_atomic(final_path, compressed)
+    digest = hashlib.sha256(compressed).hexdigest()
+    return RawArtifact(
+        path=final_path,
+        relative_path=final_path.relative_to(root).as_posix(),
+        sha256=digest,
+        byte_count=len(compressed),
     )
 
 

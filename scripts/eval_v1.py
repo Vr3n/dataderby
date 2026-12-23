@@ -12,6 +12,7 @@ directory), runs lifecycle, identity, analytics and metrics checks, and writes
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import shutil
 import sys
@@ -20,7 +21,13 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from dataderby.analytics import AnalyticsStore
-from dataderby.identity import IdentityResolver, IdentityReviewStatus, SourceSystem
+from dataderby.bronze import resolve_raw_path
+from dataderby.identity import (
+    PROVIDER_PRIORITY,
+    IdentityResolver,
+    IdentityReviewStatus,
+    SourceSystem,
+)
 from dataderby.metrics import ESSENTIAL_RUN_METRIC_KEYS, collect_essential_run_metrics
 from dataderby.models import (
     MatchPayload,
@@ -32,7 +39,7 @@ from dataderby.models import (
     TeamSeasonStatRow,
 )
 from dataderby.ops import OpsStore
-from dataderby.pipeline import DirectoryFetcher, run_due
+from dataderby.pipeline import DirectoryFetcher, FetchResult, process_one, run_due
 from dataderby.settings import Settings
 from dataderby.statecharts import (
     ImplicitMatchJobSubstate,
@@ -41,6 +48,7 @@ from dataderby.statecharts import (
     detect_unexpected_match_job_transitions,
 )
 from dataderby.timeutil import to_iso
+from dataderby.whoscored_parse import parse_live_match_html, parse_live_standings_html
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
 
@@ -474,6 +482,147 @@ def run_worker_metrics_scenario(out_dir: Path) -> EvalCheck:
         ops.close()
 
 
+def _eval_live_match_html() -> bytes:
+    match_data = {
+        "statusCode": 6,
+        "periodCode": 7,
+        "maxPeriod": 2,
+        "ftScore": "2 : 1",
+        "elapsed": "FT",
+        "expandedMaxMinute": 103,
+        "home": {
+            "teamId": 15,
+            "name": "Chelsea",
+            "players": [
+                {
+                    "playerId": 102248,
+                    "name": "Keeper",
+                    "stats": {"passesTotal": {"1": 5}},
+                },
+                {
+                    "playerId": 102249,
+                    "name": "Shooter",
+                    "stats": {"shotsTotal": {"1": 2, "45": 1}},
+                },
+            ],
+        },
+        "away": {
+            "teamId": 4,
+            "name": "Aston Villa",
+            "players": [
+                {
+                    "playerId": 200001,
+                    "name": "Away One",
+                    "stats": {"shotsTotal": {"10": 1}},
+                },
+                {
+                    "playerId": 200002,
+                    "name": "Away Bench",
+                    "stats": {},
+                },
+            ],
+        },
+    }
+    return (
+        "<!doctype html><html><body><script>window.matchCentreData : "
+        + json.dumps(match_data)
+        + ";</script></body></html>"
+    ).encode("utf-8")
+
+
+def run_live_match_parser_scenario(out_dir: Path) -> EvalCheck:
+    settings = Settings(data_dir=out_dir / "live_parser_run")
+    html = _eval_live_match_html()
+    parsed_payload = parse_live_match_html(html, expected_match_id=1983703)
+    ops = OpsStore(settings.ops_db)
+    analytics = AnalyticsStore(settings.analytics_db)
+    try:
+        ops.enqueue(1983703, to_iso(NOW - timedelta(hours=2)), now=NOW)
+        outcome = process_one(
+            ops,
+            analytics,
+            settings,
+            lambda job: FetchResult(kind="valid", payload=html, payload_format="html"),
+            now=NOW,
+        )
+        job = ops.get_job(1983703)
+        assert job.raw_path is not None
+        stored = resolve_raw_path(settings.data_dir, job.raw_path).read_bytes()
+        shots_row = analytics.connection.execute(
+            "SELECT shots FROM player_match_stats WHERE whoscored_player_id = 102249"
+        ).fetchone()
+        passed = (
+            outcome is not None
+            and outcome.action == "parsed"
+            and len(parsed_payload.players) == 4
+            and job.status == "parsed"
+            and job.raw_path.endswith(".html.gz")
+            and gzip.decompress(stored) == html
+            and analytics.row_count("player_match_stats") == 4
+            and shots_row is not None
+            and shots_row[0] == 3
+        )
+        return EvalCheck(
+            name="live_match_html_parser_and_gzip_replay",
+            passed=passed,
+            detail=(
+                f"players={len(parsed_payload.players)}, raw_path={job.raw_path}, "
+                f"fact_rows={analytics.row_count('player_match_stats')}"
+            ),
+        )
+    finally:
+        analytics.close()
+        ops.close()
+
+
+def run_live_standings_priority_scenario() -> EvalCheck:
+    rows: list[str] = []
+    for index in range(1, 11):
+        rows.append(
+            f'<tr data-team-id="{100 + index}"><td class="team">'
+            f'<span class="box">{index}</span><a class="team-link">Team {index}</a></td>'
+            f'<td class="p">{16 - index}</td><td class="w">10</td><td class="d">3</td>'
+            f'<td class="l">3</td><td class="gf">30</td><td class="ga">12</td>'
+            f'<td class="gd">18</td><td class="pts">{40 - index}</td>'
+            f'<td class="form"><a class="form">W</a><a class="form">D</a>'
+            f'<a class="form">L</a><a class="form">W</a><a class="form">W</a></td></tr>'
+        )
+    raw = (
+        '<html><body><table id="standings-25544-grid">'
+        "<thead><tr><th>Pos</th><th>Team</th><th>P</th></tr></thead>"
+        f'<tbody id="standings-25544-content">{"".join(rows)}</tbody>'
+        "</table></body></html>"
+    ).encode()
+    result = parse_live_standings_html(
+        raw,
+        stage_id=25544,
+        competition_id=2,
+        season_id=11141,
+        snapshot_date=date(2026, 12, 23),
+    )
+    first = result.payload.rows[0]
+    priority_matches = PROVIDER_PRIORITY == (
+        SourceSystem.WHOSCORED,
+        SourceSystem.FOTMOB,
+        SourceSystem.SOFASCORE,
+    )
+    return EvalCheck(
+        name="live_standings_dom_parser_and_provider_priority",
+        passed=(
+            result.table_id == "standings-25544-grid"
+            and result.row_count == 10
+            and first.whoscored_team_id == 101
+            and first.points == 39
+            and first.form == "w d l w w"
+            and priority_matches
+        ),
+        detail=(
+            f"rows={result.row_count}, table={result.table_id}, "
+            f"priority={[source.value for source in PROVIDER_PRIORITY]}"
+        ),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -536,6 +685,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         checks.append(run_worker_metrics_scenario(out_dir))
+        checks.append(run_live_match_parser_scenario(out_dir))
+        checks.append(run_live_standings_priority_scenario())
         implicit_report = detect_implicit_match_job_states(
             ops.list_jobs(),
             ops.list_events(),

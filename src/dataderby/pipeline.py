@@ -1,5 +1,6 @@
 """Local-only, crash-safe WhoScored V1 processing pipeline."""
 
+import gzip
 import importlib
 import json
 import os
@@ -16,12 +17,19 @@ import duckdb
 from pydantic import ValidationError
 
 from dataderby.analytics import AnalyticsStore
-from dataderby.bronze import land_raw, read_raw, resolve_raw_path, validate_payload_bytes
+from dataderby.bronze import (
+    land_gzip_raw,
+    land_raw,
+    read_raw,
+    resolve_raw_path,
+    validate_payload_bytes,
+)
 from dataderby.metrics import collect_essential_run_metrics
 from dataderby.models import MatchPayload
 from dataderby.ops import Job, OpsStore
 from dataderby.settings import Settings
 from dataderby.timeutil import to_iso, utc_now
+from dataderby.whoscored_parse import parse_live_match_html
 
 FetchKind = Literal["valid", "not_finished", "retryable", "failed"]
 ExtraPhase = Literal["stoppage", "extra_time", "penalties"]
@@ -38,6 +46,7 @@ class FetchResult:
     extra_minutes: int | None = None
     phase: ExtraPhase | None = None
     message: str | None = None
+    payload_format: Literal["json", "html"] = "json"
 
 
 class Fetcher(Protocol):
@@ -223,7 +232,14 @@ def _parse_and_commit(
             raise ValueError("fetched job has no raw artifact metadata")
         raw_file = resolve_raw_path(settings.data_dir, job.raw_path)
         raw = read_raw(raw_file, expected_sha256=job.raw_sha256)
-        parsed = parse_payload(raw, expected_match_id=job.whoscored_match_id)
+        if job.raw_path.endswith(".html.gz"):
+            parsed = parse_live_match_html(
+                gzip.decompress(raw), expected_match_id=job.whoscored_match_id
+            )
+        elif job.raw_path.endswith(".html"):
+            parsed = parse_live_match_html(raw, expected_match_id=job.whoscored_match_id)
+        else:
+            parsed = parse_payload(raw, expected_match_id=job.whoscored_match_id)
     except Exception as exc:
         if _is_transient_parse_error(exc):
             return _retry_or_fail_parse(
@@ -382,16 +398,28 @@ def process_one(
             )
 
         def _strict_validator(raw: bytes) -> None:
-            parse_payload(raw, expected_match_id=job.whoscored_match_id)
+            if result.payload_format == "html":
+                parse_live_match_html(raw, expected_match_id=job.whoscored_match_id)
+            else:
+                parse_payload(raw, expected_match_id=job.whoscored_match_id)
 
         try:
-            artifact = land_raw(
-                settings.data_dir,
-                job.whoscored_match_id,
-                result.payload,
-                captured_at=current,
-                validator=_strict_validator,
-            )
+            if result.payload_format == "html":
+                artifact = land_gzip_raw(
+                    settings.data_dir,
+                    job.whoscored_match_id,
+                    result.payload,
+                    captured_at=current,
+                    validator=_strict_validator,
+                )
+            else:
+                artifact = land_raw(
+                    settings.data_dir,
+                    job.whoscored_match_id,
+                    result.payload,
+                    captured_at=current,
+                    validator=_strict_validator,
+                )
         except (ValueError, FileExistsError) as exc:
             code = "invalid_payload" if isinstance(exc, ValueError) else "raw_exists"
             failed = ops.mark_failed(job.whoscored_match_id, error_code=code, now=current)

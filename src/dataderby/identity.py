@@ -27,6 +27,16 @@ class SourceSystem(StrEnum):
     SOFASCORE = "sofascore"
 
 
+# Fallback order for future multi-source reads: use WhoScored first, fall back
+# to FotMob where WhoScored has no data, then Sofascore where both are missing.
+# The fallback selection layer is not implemented yet; source rows stay separate.
+PROVIDER_PRIORITY: tuple[SourceSystem, ...] = (
+    SourceSystem.WHOSCORED,
+    SourceSystem.FOTMOB,
+    SourceSystem.SOFASCORE,
+)
+
+
 class IdentityReviewStatus(StrEnum):
     """Whether a source-key mapping is safe to trust without human review."""
 

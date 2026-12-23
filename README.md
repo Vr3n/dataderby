@@ -6,8 +6,14 @@ applied as **Architecture A**: one worker, local Bronze files, SQLite WAL for
 operational state, DuckDB for analytics.
 
 > **Review status (2026-12-23):** **V1 production core is implemented on
-> `feat/v1-production` and awaiting review** (94 tests green; see
+> `feat/v1-production` (PR #15) and awaiting review** (94 tests at the core
+> branch; see
 > [`docs/reports/v1-production-implementation.md`](docs/reports/v1-production-implementation.md)).
+> Its child branch `feat/v1-live-adapter` adds the live Patchright match/standings
+> parsers, gzipped raw HTML Bronze landing, `dataderby process --live`, and
+> provider-priority declaration (111 tests green; 13/13 eval checks; see
+> [`docs/reports/v1-live-adapter.md`](docs/reports/v1-live-adapter.md) and
+> [`docs/design/provider-priority.md`](docs/design/provider-priority.md)).
 > It adds multi-source team/player identity keys, explicit and implicit
 > lifecycle statecharts ([design](docs/design/v1-statecharts.md),
 > [ADR 0002](docs/adr/0002-multisource-identity-and-statecharts.md)), one
@@ -120,14 +126,14 @@ Headline numbers for local-only V1:
 
 ```
 plans/WhoScored V1 Architecture Specification.html   approved design
-src/dataderby/       settings, ops (SQLite), bronze, analytics (DuckDB), pipeline, cli
+src/dataderby/       settings, ops (SQLite), bronze, analytics (DuckDB), pipeline, cli, live parser/fetch
 sql/                 001_sqlite_ops.sql, 002_duckdb_analytics.sql
-tests/               strict models, state machine, atomic landing, upserts, crash recovery, CLI
-scripts/             benchmark_phase0.py (synthetic + production standings replay metrics)
-docs/reports/        napkin math, implementation report, Phase 0 report, visual guides
-docs/adr/            local-only architecture and source/fetch decision
+tests/               models, state machine, landing, upserts, crash recovery, CLI, live adapter, structure gates
+scripts/             eval_v1.py, benchmark_phase0.py (allowlisted operator entry points only)
+docs/reports/        napkin math, implementation reports, visual guides, Project Evolution Book
+docs/adr/            local-only architecture, multi-source identity/statecharts
 docs/research/       distilled WhoScored source contract
-docs/design/         repository structure map
+docs/design/         project structure map, hygiene rules, provider priority, statecharts
 ```
 
 ## Quality gates
@@ -136,8 +142,11 @@ docs/design/         repository structure map
 uv run ruff format --check
 uv run ruff check
 uv run mypy
-uv run mypy main.py
 uv run pytest -q
+uv run python scripts/eval_v1.py --out C:\Users\Viren\AppData\Local\Temp\opencode\v1_eval
 ```
 
-The same gates run in CI on Ubuntu and Windows.
+`pytest` includes `tests/test_repository_structure.py`, which enforces the
+scripts allowlist, prevents production code importing scripts, rejects orphan
+modules and checks local doc links. The same gates run in CI on Ubuntu and
+Windows.

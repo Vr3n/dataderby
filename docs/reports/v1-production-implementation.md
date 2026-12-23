@@ -185,9 +185,12 @@ isolated worker artifact lives at
 
 ## Deviations and open items
 
-- **Live browser adapter not moved in this branch.** The live Patchright
-  adapter and parser remain in `scripts/live_phase1_run.py`/`mock_phase1.py`
-  for the next Phase 1 step. This branch lands the core they will plug into.
+- **Live browser adapter moved on the child branch.** This branch landed the
+  production core; `feat/v1-live-adapter` now moves the live Patchright
+  match/standings parsers into `src/dataderby`, lands gzipped raw HTML Bronze
+  and wires `dataderby process --live` (see
+  [`v1-live-adapter.md`](v1-live-adapter.md)). A live smoke run and rich
+  live-only tables remain next.
 - **Automatic in-place migration is not built.** Opening a pre-V1 DuckDB file
   fails fast with an actionable `RuntimeError` naming the file and telling the
   operator to back it up, delete it and run `dataderby init`. No new tables are

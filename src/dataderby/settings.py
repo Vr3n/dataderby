@@ -8,6 +8,7 @@ DEFAULT_FULL_TIME_MINUTES = 90
 DEFAULT_HALF_TIME_MINUTES = 15
 DEFAULT_POST_MATCH_BUFFER_MINUTES = 5
 DEFAULT_MAX_EXTRA_TIME_CHECKS = 3
+DEFAULT_LIVE_EDGE_PATH = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
 
 class Settings(BaseModel):
@@ -25,6 +26,9 @@ class Settings(BaseModel):
     half_time_minutes: int = Field(default=DEFAULT_HALF_TIME_MINUTES, ge=0)
     post_match_buffer_minutes: int = Field(default=DEFAULT_POST_MATCH_BUFFER_MINUTES, ge=0)
     max_extra_time_checks: int = Field(default=DEFAULT_MAX_EXTRA_TIME_CHECKS, ge=1)
+    live_edge_path: Path = Field(default=DEFAULT_LIVE_EDGE_PATH)
+    live_pause_seconds: float = Field(default=4.5, ge=0.0)
+    live_wait_ms: int = Field(default=2500, ge=0)
 
     @field_validator("data_dir", mode="after")
     @classmethod

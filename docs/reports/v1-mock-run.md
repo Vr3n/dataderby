@@ -267,7 +267,7 @@ OVERALL: PASS
 
 ## References
 
-- Mock script: [`scripts/mock_phase1.py`](../../scripts/mock_phase1.py)
+- Mock script: [`scripts/mock_phase1.py`](https://github.com/Vr3n/dataderby/blob/c4c175d/scripts/mock_phase1.py)
 - Visual report: [`docs/reports/v1-mock-run.html`](v1-mock-run.html)
 - Clean inputs (read-only): `C:\Users\Viren\AppData\Local\Temp\opencode\mock_run\trace.json`, `...\mock_run\summary.md`, `...\mock_motion_spec.md`
 - Report template and rules: [`docs/reports/TEMPLATE.md`](TEMPLATE.md), [`AGENTS.md`](../../AGENTS.md)

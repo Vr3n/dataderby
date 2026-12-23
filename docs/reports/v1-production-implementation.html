@@ -929,7 +929,7 @@ td code{font-size:.84em}
         </header>
 
         <div class="open-grid">
-          <div class="open-card"><small>Open item 1</small><b>Live browser adapter not moved</b><span>Live Patchright fetch/parse remains in <code>scripts/live_phase1_run.py</code> / <code>mock_phase1.py</code> for the next Phase 1 step.</span></div>
+          <div class="open-card"><small>Open item 1</small><b>Live adapter moved on child branch</b><span><code>feat/v1-live-adapter</code> moves live Patchright match/standings parsers into <code>src/dataderby</code>, adds gzipped raw HTML Bronze and wires <code>process --live</code>. A live smoke run and rich live-only tables remain next.</span></div>
           <div class="open-card"><small>Open item 2</small><b>No automatic in-place migration</b><span>Pre-V1 DuckDB files fail fast with a <code>RuntimeError</code> naming the file and rebuild path; no partial DDL runs first.</span></div>
           <div class="open-card"><small>Open item 3</small><b>No review UI yet</b><span>Group review flags, listing and metrics exist; confirming <code>needs_review</code> mappings waits for the multi-source import phase.</span></div>
           <div class="open-card"><small>Open item 4</small><b><code>failed_without_attempts</code> is defensive</b><span>It covers legacy/manual rows with no attempts; current worker methods produce timeout or an attempted failure instead.</span></div>
@@ -971,7 +971,7 @@ td code{font-size:.84em}
           <label><input type="checkbox" data-check="statechart"><span>Check statechart edges/triggers against <code>ops.py</code> methods.</span></label>
           <label><input type="checkbox" data-check="gates"><span>Run <code>uv run pytest -q</code> and <code>uv run python scripts/eval_v1.py</code>.</span></label>
           <label><input type="checkbox" data-check="report"><span>Inspect <code>eval_report.json</code> metrics and implicit substate counts.</span></label>
-          <label><input type="checkbox" data-check="next"><span>Confirm the next branch scope: move the live Patchright adapter/parser into <code>src/dataderby</code> behind this core.</span></label>
+          <label><input type="checkbox" data-check="next"><span>Confirm next scope: live smoke run, rich live-only tables and standings command on <code>feat/v1-live-adapter</code>.</span></label>
         </div>
 
         <h3 style="margin:16px 0 6px">References</h3>
