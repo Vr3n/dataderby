@@ -24,6 +24,7 @@ dataderby/
     whoscored_match.py                                 rich live match-centre parser: details, events, player stats
     whoscored_feeds.py                                 pure season-feed URL builders + JSON row parsers
     live_fetch.py                                      Patchright live fetcher, pacing, gate/retry classification
+    capture.py                                         standings + season-feed capture with Bronze checkpoints
     analytics.py                                       DuckDB idempotent natural-key upserts + identity resolution
     pipeline.py                                        fetch/defer/retry/parse orchestrator
     cli.py, __main__.py                                local operator CLI (`metrics --json` included)

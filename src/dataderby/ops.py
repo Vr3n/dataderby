@@ -6,7 +6,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from dataderby.timeutil import from_iso, to_iso, utc_now
 
@@ -15,6 +15,7 @@ _DEFAULT_SCHEMA = _SQL_ROOT / "001_sqlite_ops.sql"
 _DEFAULT_POST_MATCH_OFFSET_MINUTES = 110
 
 Phase = Literal["fetch", "parse"]
+SeasonFeedStatus = Literal["pending", "fetched", "done"]
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,44 @@ class JobEvent:
     attempt: int
     error_code: str | None
     created_at: str
+
+
+@dataclass(frozen=True)
+class SeasonFeedCheckpoint:
+    """One durable Bronze/parse checkpoint for a season-feed slice."""
+
+    snapshot_date: str
+    stage_id: int
+    feed_kind: str
+    field: str
+    filter_key: str
+    named_state: str
+    status: SeasonFeedStatus
+    raw_path: str | None
+    raw_sha256: str | None
+    rows_upserted: int | None
+    created_at: str
+    updated_at: str
+
+
+def _row_to_season_feed_checkpoint(row: sqlite3.Row) -> SeasonFeedCheckpoint:
+    status = str(row["status"])
+    if status not in {"pending", "fetched", "done"}:
+        raise ValueError(f"invalid season feed checkpoint status: {status!r}")
+    return SeasonFeedCheckpoint(
+        snapshot_date=str(row["snapshot_date"]),
+        stage_id=int(row["stage_id"]),
+        feed_kind=str(row["feed_kind"]),
+        field=str(row["field"]),
+        filter_key=str(row["filter_key"]),
+        named_state=str(row["named_state"]),
+        status=cast(SeasonFeedStatus, status),
+        raw_path=row["raw_path"],
+        raw_sha256=row["raw_sha256"],
+        rows_upserted=(int(row["rows_upserted"]) if row["rows_upserted"] is not None else None),
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]),
+    )
 
 
 def _row_to_job(row: sqlite3.Row) -> Job:
@@ -821,6 +860,243 @@ class OpsStore:
             "SELECT status, COUNT(*) AS n FROM scrape_jobs GROUP BY status"
         ).fetchall()
         return {str(row["status"]): int(row["n"]) for row in rows}
+
+    def get_season_feed_checkpoint(
+        self,
+        *,
+        snapshot_date: str,
+        stage_id: int,
+        feed_kind: str,
+        field: str,
+        filter_key: str,
+        named_state: str,
+    ) -> SeasonFeedCheckpoint | None:
+        """Return one season-feed checkpoint keyed by its snapshot slice."""
+        row = self._conn.execute(
+            """
+            SELECT * FROM season_feed_checkpoints
+            WHERE snapshot_date = ?
+              AND stage_id = ?
+              AND feed_kind = ?
+              AND field = ?
+              AND filter_key = ?
+              AND named_state = ?
+            """,
+            (snapshot_date, stage_id, feed_kind, field, filter_key, named_state),
+        ).fetchone()
+        return None if row is None else _row_to_season_feed_checkpoint(row)
+
+    def start_season_feed_checkpoint(
+        self,
+        *,
+        snapshot_date: str,
+        stage_id: int,
+        feed_kind: str,
+        field: str,
+        filter_key: str,
+        named_state: str,
+        now: datetime,
+    ) -> SeasonFeedCheckpoint:
+        """Insert a pending checkpoint once and return the current row."""
+        stamp = to_iso(now)
+        with self._immediate() as conn:
+            conn.execute(
+                """
+                INSERT INTO season_feed_checkpoints (
+                    snapshot_date,
+                    stage_id,
+                    feed_kind,
+                    field,
+                    filter_key,
+                    named_state,
+                    status,
+                    created_at,
+                    updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+                ON CONFLICT (
+                    snapshot_date,
+                    stage_id,
+                    feed_kind,
+                    field,
+                    filter_key,
+                    named_state
+                ) DO NOTHING
+                """,
+                (
+                    snapshot_date,
+                    stage_id,
+                    feed_kind,
+                    field,
+                    filter_key,
+                    named_state,
+                    stamp,
+                    stamp,
+                ),
+            )
+            row = conn.execute(
+                """
+                SELECT * FROM season_feed_checkpoints
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (snapshot_date, stage_id, feed_kind, field, filter_key, named_state),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("failed to create season feed checkpoint")
+        return _row_to_season_feed_checkpoint(row)
+
+    def mark_season_feed_fetched(
+        self,
+        *,
+        snapshot_date: str,
+        stage_id: int,
+        feed_kind: str,
+        field: str,
+        filter_key: str,
+        named_state: str,
+        raw_path: str,
+        raw_sha256: str,
+        now: datetime,
+    ) -> SeasonFeedCheckpoint:
+        """Record verified Bronze evidence and move ``pending`` to ``fetched``."""
+        stamp = to_iso(now)
+        with self._immediate() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM season_feed_checkpoints
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (snapshot_date, stage_id, feed_kind, field, filter_key, named_state),
+            ).fetchone()
+            if row is None:
+                raise ValueError("unknown season feed checkpoint")
+            checkpoint = _row_to_season_feed_checkpoint(row)
+            if checkpoint.status != "pending":
+                raise ValueError(
+                    f"cannot mark season feed fetched from status {checkpoint.status!r}"
+                )
+            conn.execute(
+                """
+                UPDATE season_feed_checkpoints
+                SET status = 'fetched',
+                    raw_path = ?,
+                    raw_sha256 = ?,
+                    updated_at = ?
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (
+                    raw_path,
+                    raw_sha256,
+                    stamp,
+                    snapshot_date,
+                    stage_id,
+                    feed_kind,
+                    field,
+                    filter_key,
+                    named_state,
+                ),
+            )
+            updated = conn.execute(
+                """
+                SELECT * FROM season_feed_checkpoints
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (snapshot_date, stage_id, feed_kind, field, filter_key, named_state),
+            ).fetchone()
+        if updated is None:
+            raise RuntimeError("failed to update season feed checkpoint")
+        return _row_to_season_feed_checkpoint(updated)
+
+    def mark_season_feed_done(
+        self,
+        *,
+        snapshot_date: str,
+        stage_id: int,
+        feed_kind: str,
+        field: str,
+        filter_key: str,
+        named_state: str,
+        rows_upserted: int,
+        now: datetime,
+    ) -> SeasonFeedCheckpoint:
+        """Record the parsed row count and move ``fetched`` to ``done``."""
+        stamp = to_iso(now)
+        with self._immediate() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM season_feed_checkpoints
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (snapshot_date, stage_id, feed_kind, field, filter_key, named_state),
+            ).fetchone()
+            if row is None:
+                raise ValueError("unknown season feed checkpoint")
+            checkpoint = _row_to_season_feed_checkpoint(row)
+            if checkpoint.status != "fetched":
+                raise ValueError(f"cannot mark season feed done from status {checkpoint.status!r}")
+            conn.execute(
+                """
+                UPDATE season_feed_checkpoints
+                SET status = 'done',
+                    rows_upserted = ?,
+                    updated_at = ?
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (
+                    rows_upserted,
+                    stamp,
+                    snapshot_date,
+                    stage_id,
+                    feed_kind,
+                    field,
+                    filter_key,
+                    named_state,
+                ),
+            )
+            updated = conn.execute(
+                """
+                SELECT * FROM season_feed_checkpoints
+                WHERE snapshot_date = ?
+                  AND stage_id = ?
+                  AND feed_kind = ?
+                  AND field = ?
+                  AND filter_key = ?
+                  AND named_state = ?
+                """,
+                (snapshot_date, stage_id, feed_kind, field, filter_key, named_state),
+            ).fetchone()
+        if updated is None:
+            raise RuntimeError("failed to update season feed checkpoint")
+        return _row_to_season_feed_checkpoint(updated)
 
     def close(self) -> None:
         """Close the SQLite connection."""

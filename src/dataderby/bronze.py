@@ -71,6 +71,65 @@ def validate_payload_bytes(payload: bytes) -> None:
         raise ValueError(f"invalid JSON payload: {exc}") from exc
 
 
+def validate_nonempty_bytes(payload: bytes) -> None:
+    """Reject an empty or whitespace-only raw payload before landing."""
+    if not payload.strip():
+        raise ValueError("empty payload")
+
+
+def land_named_gzip_raw(
+    data_dir: Path,
+    relative_path: str | Path,
+    payload: bytes,
+    *,
+    validator: Callable[[bytes], None] = validate_payload_bytes,
+) -> RawArtifact:
+    """Validate and atomically land one gzipped payload at a safe named path.
+
+    Args:
+        data_dir: Root directory of local runtime data.
+        relative_path: Relative POSIX-style Bronze file path ending in ``.gz``.
+        payload: Exact uncompressed bytes received from the source.
+        validator: Callable accepting uncompressed bytes and raising on bad input.
+
+    Returns:
+        The landed artifact. ``sha256`` is the SHA-256 of the stored gzip bytes.
+
+    Raises:
+        ValueError: If the path is absolute, escapes ``data_dir``, or is not
+            a ``.gz`` file, or if payload validation fails.
+        FileExistsError: If the target Bronze file already exists.
+        RuntimeError: If the stored bytes fail read-back hash verification.
+    """
+    relative = Path(relative_path)
+    if relative.is_absolute():
+        raise ValueError(f"raw_path must be relative to data_dir: {relative_path!r}")
+    relative_posix = relative.as_posix()
+    if not relative_posix.endswith(".gz"):
+        raise ValueError(f"raw_path must end with .gz: {relative_path!r}")
+    root = data_dir.resolve()
+    final_path = resolve_raw_path(root, relative_posix)
+    validator(payload)
+    if final_path.exists():
+        raise FileExistsError(final_path)
+    compressed = gzip.compress(payload, mtime=0)
+    digest = hashlib.sha256(compressed).hexdigest()
+    write_atomic(final_path, compressed)
+    try:
+        stored = read_raw(final_path, expected_sha256=digest)
+        if stored != compressed:
+            raise RuntimeError(f"raw read-back mismatch for {final_path}")
+    except Exception:
+        final_path.unlink(missing_ok=True)
+        raise
+    return RawArtifact(
+        path=final_path,
+        relative_path=final_path.relative_to(root).as_posix(),
+        sha256=digest,
+        byte_count=len(compressed),
+    )
+
+
 def land_raw(
     data_dir: Path,
     whoscored_match_id: int,

@@ -2,12 +2,20 @@
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Sequence
+from datetime import date, datetime
 from pathlib import Path
 
 from dataderby.analytics import AnalyticsStore
-from dataderby.live_fetch import LiveFetcherConfig, LiveWhoScoredFetcher
+from dataderby.capture import (
+    SeasonFeedRequest,
+    StandingsCaptureRequest,
+    capture_season_feed,
+    capture_standings,
+)
+from dataderby.live_fetch import GateError, LiveFetcherConfig, LiveWhoScoredFetcher
 from dataderby.metrics import collect_essential_run_metrics
 from dataderby.ops import OpsStore
 from dataderby.pipeline import (
@@ -19,6 +27,8 @@ from dataderby.pipeline import (
 )
 from dataderby.settings import Settings
 from dataderby.timeutil import utc_now
+from dataderby.whoscored_feeds import build_player_stats_url, build_team_stats_url
+from dataderby.whoscored_parse import parse_finished_fixtures_for_month
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -59,6 +69,45 @@ def _parser() -> argparse.ArgumentParser:
 
     metrics = sub.add_parser("metrics", help="Print essential V1 run metrics")
     metrics.add_argument("--json", action="store_true")
+
+    standings = sub.add_parser(
+        "capture-standings", help="Capture one stage standings page into Bronze and DuckDB"
+    )
+    standings.add_argument("--url", required=True, help="Rendered stage standings page URL")
+    standings.add_argument("--stage-id", type=int, required=True)
+    standings.add_argument("--competition-id", type=int, required=True)
+    standings.add_argument("--season-id", type=int, required=True)
+    standings.add_argument(
+        "--snapshot-date",
+        default=None,
+        help="Snapshot date as YYYY-MM-DD (default: current UTC date)",
+    )
+
+    season = sub.add_parser(
+        "capture-season", help="Capture one season statistics feed into Bronze and DuckDB"
+    )
+    season.add_argument("--stage-id", type=int, required=True)
+    season.add_argument(
+        "--snapshot-date",
+        default=None,
+        help="Snapshot date as YYYY-MM-DD (default: current UTC date)",
+    )
+    season.add_argument(
+        "--feed-kind",
+        choices=("team_xg", "player_xg", "player_summary"),
+        required=True,
+    )
+    season.add_argument("--field", default="Overall")
+    season.add_argument("--filter-key", default="against=0&incPens=1")
+    season.add_argument("--named-state", default="all")
+    season.add_argument("--url", default=None, help="Explicit feed URL (built when omitted)")
+
+    discover = sub.add_parser(
+        "discover-fixtures",
+        help="Discover finished fixtures for one month and enqueue them",
+    )
+    discover.add_argument("--url", required=True, help="WhoScored fixtures page URL")
+    discover.add_argument("--month", required=True, help="Target month as YYYY-MM")
     return parser
 
 
@@ -261,6 +310,200 @@ def _cmd_metrics(args: argparse.Namespace, settings: Settings) -> int:
         ops.close()
 
 
+def _parse_snapshot_date(value: str | None) -> date:
+    """Parse an optional ISO snapshot date, defaulting to the current UTC date."""
+    if value is None:
+        return utc_now().date()
+    return datetime.strptime(value, "%Y-%m-%d").date()
+
+
+def _parse_filter_flags(filter_key: str) -> dict[str, str]:
+    """Split a canonical ``key=value&key=value`` filter key into a mapping."""
+    flags: dict[str, str] = {}
+    for pair in filter_key.split("&"):
+        if not pair:
+            continue
+        key, separator, value = pair.partition("=")
+        if not separator or not key:
+            raise ValueError(f"invalid filter key: {filter_key}")
+        flags[key] = value
+    return flags
+
+
+def _flag_text(name: str, value: str) -> str:
+    """Normalize a filter flag (``0``/``1`` or ``true``/``false``) for feed URLs."""
+    lowered = value.lower()
+    if lowered in {"1", "true"}:
+        return "true"
+    if lowered in {"0", "false"}:
+        return "false"
+    raise ValueError(f"invalid {name} flag: {value}")
+
+
+def _build_feed_url(*, feed_kind: str, stage_id: int, field: str, filter_key: str) -> str:
+    """Build a season feed URL from CLI capture options."""
+    if feed_kind == "team_xg":
+        flags = _parse_filter_flags(filter_key)
+        params = {
+            "field": field,
+            "incPens": _flag_text("incPens", flags.get("incPens", "1")),
+            "against": _flag_text("against", flags.get("against", "0")),
+        }
+        return build_team_stats_url(params, stage_id=stage_id)
+    if feed_kind == "player_xg":
+        flags = _parse_filter_flags(filter_key)
+        params = {
+            "category": "xg-stats",
+            "subcategory": "summary",
+            "field": field,
+            "incPens": _flag_text("incPens", flags.get("incPens", "1")),
+        }
+        return build_player_stats_url(params, stage_id=stage_id)
+    if feed_kind == "player_summary":
+        params = {
+            "category": "summary",
+            "field": field,
+            "isMinApp": "false",
+            "numberOfPlayersToPick": "1000",
+        }
+        return build_player_stats_url(params, stage_id=stage_id)
+    raise ValueError(f"unsupported feed kind: {feed_kind}")
+
+
+def _live_fetcher_config(settings: Settings) -> LiveFetcherConfig:
+    """Build the live fetcher configuration from runtime settings."""
+    return LiveFetcherConfig(
+        edge_path=settings.live_edge_path,
+        pause_seconds=settings.live_pause_seconds,
+        wait_ms=settings.live_wait_ms,
+    )
+
+
+def _cmd_capture_standings(args: argparse.Namespace, settings: Settings) -> int:
+    try:
+        request = StandingsCaptureRequest(
+            url=str(args.url),
+            stage_id=int(args.stage_id),
+            competition_id=int(args.competition_id),
+            season_id=int(args.season_id),
+            snapshot_date=_parse_snapshot_date(args.snapshot_date),
+        )
+    except ValueError as exc:
+        print(f"capture-standings failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    analytics = _open_analytics(settings)
+    try:
+        with LiveWhoScoredFetcher(_live_fetcher_config(settings)) as fetcher:
+            result = capture_standings(
+                settings=settings,
+                analytics=analytics,
+                fetcher=fetcher,
+                request=request,
+                now=utc_now(),
+            )
+        print(
+            f"standings_captured: rows={result.standings_rows} "
+            f"raw={result.raw_path} table={result.table_id}"
+        )
+        return EXIT_OK
+    except (GateError, RuntimeError, ValueError) as exc:
+        print(f"capture-standings failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        analytics.close()
+
+
+def _cmd_capture_season(args: argparse.Namespace, settings: Settings) -> int:
+    try:
+        snapshot_date = _parse_snapshot_date(args.snapshot_date)
+        feed_url = (
+            str(args.url)
+            if args.url is not None
+            else _build_feed_url(
+                feed_kind=str(args.feed_kind),
+                stage_id=int(args.stage_id),
+                field=str(args.field),
+                filter_key=str(args.filter_key),
+            )
+        )
+        request = SeasonFeedRequest(
+            stage_id=int(args.stage_id),
+            snapshot_date=snapshot_date,
+            feed_kind=args.feed_kind,
+            field=str(args.field),
+            filter_key=str(args.filter_key),
+            named_state=str(args.named_state),
+            url=feed_url,
+        )
+    except ValueError as exc:
+        print(f"capture-season failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    ops = _open_ops(settings)
+    ops.close()
+    analytics = _open_analytics(settings)
+    try:
+        with LiveWhoScoredFetcher(_live_fetcher_config(settings)) as fetcher:
+            result = capture_season_feed(
+                settings=settings,
+                analytics=analytics,
+                fetcher=fetcher,
+                request=request,
+                now=utc_now(),
+            )
+        print(
+            f"season_feed_captured: rows={result.rows_upserted} "
+            f"raw={result.raw_path} resumed_from_bronze={result.resumed_from_bronze}"
+        )
+        return EXIT_OK
+    except (GateError, RuntimeError, ValueError) as exc:
+        print(f"capture-season failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        analytics.close()
+
+
+def _validate_month(value: str) -> str:
+    """Validate a ``YYYY-MM`` month argument."""
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value):
+        raise ValueError(f"invalid month (expected YYYY-MM): {value!r}")
+    datetime.strptime(value, "%Y-%m")
+    return value
+
+
+def _cmd_discover_fixtures(args: argparse.Namespace, settings: Settings) -> int:
+    try:
+        month = _validate_month(str(args.month))
+    except ValueError as exc:
+        print(f"discover-fixtures failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    ops = _open_ops(settings)
+    try:
+        with LiveWhoScoredFetcher(_live_fetcher_config(settings)) as fetcher:
+            status, raw = fetcher.capture_page_html(str(args.url))
+        if status != 200:
+            print(f"discover-fixtures failed: fixtures HTTP {status}", file=sys.stderr)
+            return EXIT_FAILURE
+        matches = parse_finished_fixtures_for_month(raw, month=month)
+        inserted = 0
+        for match in matches:
+            if ops.enqueue(match.whoscored_match_id, match.kickoff_utc):
+                inserted += 1
+        print(f"discovered: count={len(matches)}")
+        print(f"enqueued: {inserted}")
+        for match in matches:
+            print(
+                f"match_id={match.whoscored_match_id} kickoff={match.kickoff_utc} "
+                f"home={match.home_team_name} away={match.away_team_name} "
+                f"score={match.score}"
+            )
+        return EXIT_OK
+    except (GateError, RuntimeError, ValueError) as exc:
+        print(f"discover-fixtures failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        ops.close()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local-only CLI.
 
@@ -285,6 +528,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_requeue(args, settings)
     if args.command == "metrics":
         return _cmd_metrics(args, settings)
+    if args.command == "capture-standings":
+        return _cmd_capture_standings(args, settings)
+    if args.command == "capture-season":
+        return _cmd_capture_season(args, settings)
+    if args.command == "discover-fixtures":
+        return _cmd_discover_fixtures(args, settings)
     parser.error(f"unknown command: {args.command}")
     return EXIT_CONFIG
 

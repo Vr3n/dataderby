@@ -76,10 +76,10 @@ $ uv run mypy
 Success: no issues found in 31 source files
 
 $ uv run pytest -q
-111 passed
+140 passed
 
 $ uv run python -X utf8 scripts/eval_v1.py --out C:/Users/Viren/AppData/Local/Temp/opencode/v1_eval
-... 13/13 checks passed ...
+... 15/15 checks passed ...
 all_passed=True
 ```
 

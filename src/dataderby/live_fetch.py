@@ -67,6 +67,20 @@ GATE_PAGE_MARKERS = (
     b"rate limit",
 )
 
+FEED_FETCH_SCRIPT = """
+async (url) => {
+  const response = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      'accept': '*/*',
+      'x-requested-with': 'XMLHttpRequest',
+    },
+  });
+  return { status: response.status, text: await response.text() };
+}
+"""
+
 
 class GateError(RuntimeError):
     """Raised when the live source returns a gate, 403 or 429 response."""
@@ -209,6 +223,7 @@ class LiveWhoScoredFetcher:
         self._context: Any = None
         self._page: Any = None
         self._last_action = 0.0
+        self._allow_statistics_feed = False
         self.blocked_total = 0
 
     def __enter__(self) -> LiveWhoScoredFetcher:
@@ -268,7 +283,7 @@ class LiveWhoScoredFetcher:
         blocked = (
             resource_type in {"image", "media", "font", "stylesheet"}
             or any(marker in url for marker in BLOCKED_URL_MARKERS)
-            or "/statisticsfeed/" in url
+            or ("/statisticsfeed/" in url and not self._allow_statistics_feed)
         )
         if blocked:
             self.blocked_total += 1
@@ -347,4 +362,34 @@ class LiveWhoScoredFetcher:
         detect_gate(status, raw)
         if status is not None and status >= 500:
             raise RuntimeError(f"HTTP {status} from WhoScored")
+        return status, raw
+
+    def fetch_feed_bytes(self, url: str) -> tuple[int | None, bytes]:
+        """Fetch one season statistics feed in-page with same-origin credentials.
+
+        Temporarily lets ``/statisticsfeed/`` requests past the route blocker so
+        the page's own ``fetch`` sends cookies and XMLHttpRequest headers exactly
+        like the old live flow. Returns the HTTP status and UTF-8 encoded response
+        body, and raises ``GateError`` on 403/429 responses or gate markers.
+        """
+        page = self._ensure_page()
+        self._pace()
+        self._allow_statistics_feed = True
+        try:
+            payload = page.evaluate(FEED_FETCH_SCRIPT, url)
+            status, raw = self._decode_feed_response(payload)
+        finally:
+            self._allow_statistics_feed = False
+        detect_gate(status, raw)
+        return status, raw
+
+    @staticmethod
+    def _decode_feed_response(payload: Any) -> tuple[int | None, bytes]:
+        """Convert an in-page fetch result into status and UTF-8 response bytes."""
+        if not isinstance(payload, dict):
+            raise TypeError(f"feed payload must be a dict, got {type(payload).__name__}")
+        raw_status = payload.get("status")
+        status = int(raw_status) if raw_status is not None else None
+        text = payload.get("text")
+        raw = str(text).encode("utf-8") if text else b""
         return status, raw

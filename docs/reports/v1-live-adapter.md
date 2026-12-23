@@ -87,16 +87,16 @@ $ uv run mypy
 Success: no issues found in 29 source files
 
 $ uv run pytest -q
-111 passed
+140 passed
 
 $ uv run python -X utf8 scripts/eval_v1.py --out C:/Users/Viren/AppData/Local/Temp/opencode/v1_eval
-... 13 checks ...
+... 15 checks ...
 PASS live_match_html_parser_and_gzip_replay: players=4, raw_path=bronze/whoscored/match_id=1983703/20261223T120000000000Z.html.gz, fact_rows=4
 PASS live_standings_dom_parser_and_provider_priority: rows=10, table=standings-25544-grid, priority=['whoscored', 'fotmob', 'sofascore']
 all_passed=True report=C:\Users\Viren\AppData\Local\Temp\opencode\v1_eval\eval_report.json
 ```
 
-Eval counts: **13/13 checks passed**, including the original 11 core checks
+Eval counts: **15/15 checks passed**, including the original 11 core checks
 and 2 live-adapter checks.
 
 ## Deviations and open items
