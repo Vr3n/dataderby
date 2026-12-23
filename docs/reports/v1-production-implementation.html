@@ -260,6 +260,9 @@ td code{font-size:.84em}
 .state-card .pill-row{margin-top:8px}
 .state-card .pill{font-size:9px;padding:2px 4px}
 .svg-wrap{border:1px solid var(--rule-strong);border-radius:2px;background:var(--paper-2);padding:12px;overflow-x:auto}
+.figure{margin:18px 0 4px;border:1px solid var(--rule-strong);background:var(--paper);padding:10px}
+.figure img{display:block;width:100%;height:auto}
+.figure figcaption{margin-top:8px;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .svg-wrap svg{display:block;width:100%;min-width:640px;height:auto}
 .svg-node{fill:var(--paper);stroke:var(--rule-strong);stroke-width:1.4}
 .svg-node.pending{stroke:var(--sqlite)}
@@ -603,6 +606,11 @@ td code{font-size:.84em}
           <div class="panel tint-good"><h4>Non-null internal IDs</h4><p class="small" style="margin:0">Fact rows carry both provider keys and non-null internal IDs; the schema no longer permits ambiguous rows.</p></div>
           <div class="panel tint-bronze"><h4>Explicit replacement</h4><p class="small" style="margin:0">An explicit empty season slice deletes stale rows; <code>v_latest_standings</code> is documented as source-scoped.</p></div>
         </div>
+
+        <figure class="figure">
+          <img src="source-system-data-flow.svg" alt="Worked source_system data-flow diagram: WhoScored and FotMob payloads resolve through team_source_key and player_source_key into separate internal IDs, then write fact rows and metrics receipts; advantages and costs are listed." loading="lazy">
+          <figcaption>Worked example · how source_system keeps provider IDs, internal IDs and review groups straight</figcaption>
+        </figure>
       </section>
 
       <section class="chapter" id="statecharts" data-reveal>

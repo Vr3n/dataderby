@@ -43,6 +43,8 @@ findings were fixed and pinned with new tests before this report was updated.
 
 ## Identity model
 
+**Worked data-flow visual:** [source-system-data-flow.svg](source-system-data-flow.svg)
+
 Source-scoped facts retain provider ids plus `source_system`. Internal
 dimensions use stable `dataderby_team_id` and `dataderby_player_id` values, and
 bridge tables map providers into those internal ids.

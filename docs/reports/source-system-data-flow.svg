@@ -1,0 +1,315 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1380" width="1400" height="1380" role="img" aria-labelledby="title desc">
+  <title id="title">How source_system moves data through Data Derby</title>
+  <desc id="desc">Worked example: WHOSCORED and FOTMOB both send team 42 and player 366116. The source_system prefix and bridge tables map them to separate internal IDs, then facts keep both provider IDs and internal IDs. Advantages and costs are listed.</desc>
+  <style>
+    .bg{fill:#fbf8ef}
+    .eyebrow{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px;letter-spacing:2.2px;fill:#a8492b;font-weight:700}
+    .title{font-family:"Iowan Old Style",Georgia,serif;font-size:44px;fill:#1c1b16;font-weight:600;letter-spacing:-1.5px}
+    .sub{font-family:"Segoe UI",sans-serif;font-size:18px;fill:#6a6356}
+    .col-head{font-family:"Iowan Old Style",Georgia,serif;font-size:25px;fill:#1c1b16;font-weight:600}
+    .col-sub{font-family:"Segoe UI",sans-serif;font-size:14px;fill:#6a6356}
+    .mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:13.5px;fill:#1c1b16}
+    .mono-bold{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px;fill:#1c1b16;font-weight:700}
+    .mono-small{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;fill:#6a6356}
+    .mono-th{font-family:Consolas,"Cascadia Mono",monospace;font-size:10.5px;fill:#1c1b16;font-weight:700}
+    .mono-row{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;fill:#1c1b16}
+    .tag{font-family:Consolas,"Cascadia Mono",monospace;font-size:11px;font-weight:700;letter-spacing:1px}
+    .box-title{font-family:"Iowan Old Style",Georgia,serif;font-size:18px;fill:#1c1b16;font-weight:600}
+    .card-title{font-family:"Segoe UI",sans-serif;font-size:15px;fill:#1c1b16;font-weight:700}
+    .card-body{font-family:"Segoe UI",sans-serif;font-size:13px;fill:#6a6356}
+    .small-note{font-family:"Segoe UI",sans-serif;font-size:12.5px;fill:#6a6356}
+    .chip-title{font-family:"Segoe UI",sans-serif;font-size:14px;fill:#1c1b16;font-weight:700}
+    .footer{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;fill:#6a6356}
+    .rule{stroke:#d4cab7;stroke-width:1}
+    .strong-rule{stroke:#1c1b16;stroke-width:2}
+    .arrow{stroke:#1e4d47;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    .arrow-warn{stroke:#a8492b;stroke-width:2;fill:none;marker-end:url(#arrowWarn)}
+    .panel{fill:#f4efe2;stroke:#a99c84;stroke-width:1}
+    .panel-white{fill:#fffdf8;stroke:#a99c84;stroke-width:1}
+    .panel-good{fill:#e2ede8;stroke:#1e4d47;stroke-width:1}
+    .panel-warn{fill:#f2e1d8;stroke:#a8492b;stroke-width:1}
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1e4d47"/>
+    </marker>
+    <marker id="arrowWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a8492b"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1400" height="1380"/>
+  <rect x="0" y="0" width="1400" height="6" fill="#1c1b16"/>
+
+  <!-- Header -->
+  <text class="eyebrow" x="40" y="42">SOURCE_SYSTEM · DATA MOVEMENT WORKED EXAMPLE</text>
+  <text class="title" x="40" y="88">How one numeric ID stays safe across sources</text>
+  <text class="sub" x="40" y="120">Worked example: team 42 and player 366116 arrive from WhoScored and FotMob.</text>
+  <line class="strong-rule" x1="40" y1="142" x2="1360" y2="142"/>
+
+  <!-- Legend -->
+  <rect class="panel-white" x="1030" y="24" width="330" height="96"/>
+  <rect x="1042" y="38" width="12" height="12" fill="#8b6517"/>
+  <text class="mono" x="1062" y="49">WhoScored · source A</text>
+  <rect x="1042" y="62" width="12" height="12" fill="#54456f"/>
+  <text class="mono" x="1062" y="73">FotMob · source B</text>
+  <rect x="1042" y="86" width="12" height="12" fill="#2e5d49"/>
+  <text class="mono" x="1062" y="97">Internal id · stable key</text>
+
+  <!-- Column headers -->
+  <text class="col-head" x="40" y="184">1 · SOURCE PAYLOADS</text>
+  <text class="col-sub" x="40" y="206">Provider sends its own IDs</text>
+
+  <text class="col-head" x="440" y="184">2 · IDENTITY BRIDGE</text>
+  <text class="col-sub" x="440" y="206">One DuckDB transaction resolves keys</text>
+
+  <text class="col-head" x="1030" y="184">3 · FACTS &amp; OUTPUTS</text>
+  <text class="col-sub" x="1030" y="206">Keep provider IDs + internal IDs</text>
+
+  <!-- Column 1: source payloads -->
+  <!-- Card A -->
+  <rect class="panel" x="40" y="228" width="330" height="112"/>
+  <rect x="40" y="228" width="4" height="112" fill="#8b6517"/>
+  <rect x="56" y="242" width="104" height="24" fill="#8b6517"/>
+  <text class="tag" x="66" y="259" fill="#fffdf8">WHOSCORED</text>
+  <text class="mono-bold" x="172" y="259">match 1983694</text>
+  <text class="mono" x="56" y="290">team_id 42</text>
+  <text class="mono" x="56" y="314">player_id 366116 · team_id 31</text>
+
+  <!-- Card B -->
+  <rect class="panel" x="40" y="354" width="330" height="106"/>
+  <rect x="40" y="354" width="4" height="106" fill="#8b6517"/>
+  <rect x="56" y="368" width="200" height="24" fill="#f1e6c8" stroke="#8b6517"/>
+  <text class="tag" x="66" y="385" fill="#8b6517">WHOSCORED · SAME PLAYER ID</text>
+  <text class="mono" x="56" y="416">team_id 167</text>
+  <text class="mono" x="56" y="440">player_id 366116 · team_id 167</text>
+
+  <!-- Card C -->
+  <rect class="panel" x="40" y="474" width="330" height="112"/>
+  <rect x="40" y="474" width="4" height="112" fill="#54456f"/>
+  <rect x="56" y="488" width="78" height="24" fill="#54456f"/>
+  <text class="tag" x="66" y="505" fill="#fffdf8">FOTMOB</text>
+  <text class="mono-bold" x="146" y="505">match 555</text>
+  <text class="mono" x="56" y="536">team_id 42</text>
+  <text class="mono" x="56" y="560">player_id 366116 · team_id 31</text>
+
+  <text class="small-note" x="40" y="622">Same numbers from different sources</text>
+  <text class="small-note" x="40" y="642">are different namespaces.</text>
+
+  <!-- Arrow col1 -> col2 -->
+  <path class="arrow" d="M378 404 H430"/>
+  <text class="mono-small" x="384" y="392">safe</text>
+  <text class="mono-small" x="374" y="426">resolve</text>
+
+  <!-- Column 2: bridge -->
+  <!-- team_source_key -->
+  <rect class="panel-white" x="440" y="228" width="520" height="224"/>
+  <rect x="440" y="228" width="520" height="4" fill="#1e4d47"/>
+  <text class="box-title" x="456" y="258">team_source_key</text>
+  <text class="mono-small" x="640" y="258">PK: (source_system, source_team_id)</text>
+  <line class="rule" x1="456" y1="268" x2="944" y2="268"/>
+  <text class="mono-th" x="456" y="286">source_system</text>
+  <text class="mono-th" x="600" y="286">source_team_id</text>
+  <text class="mono-th" x="720" y="286">→ dataderby_team_id</text>
+  <line class="rule" x1="456" y1="294" x2="944" y2="294"/>
+  <text class="mono" x="456" y="314" fill="#8b6517">whoscored</text>
+  <text class="mono" x="600" y="314">42</text>
+  <text class="mono" x="720" y="314">T1 · Arsenal</text>
+  <text class="mono" x="456" y="336" fill="#54456f">fotmob</text>
+  <text class="mono" x="600" y="336">42</text>
+  <text class="mono" x="720" y="336">T2 · Arsenal</text>
+  <text class="mono" x="456" y="358" fill="#8b6517">whoscored</text>
+  <text class="mono" x="600" y="358">31</text>
+  <text class="mono" x="720" y="358">T3 · Everton</text>
+  <text class="mono" x="456" y="380" fill="#8b6517">whoscored</text>
+  <text class="mono" x="600" y="380">167</text>
+  <text class="mono" x="720" y="380">T4 · Man City</text>
+  <text class="mono" x="456" y="402" fill="#54456f">fotmob</text>
+  <text class="mono" x="600" y="402">31</text>
+  <text class="mono" x="720" y="402">T5 · Everton</text>
+  <text class="small-note" x="456" y="428">Same real club can still be T1 vs T2.</text>
+  <text class="small-note" x="456" y="444">source_system prevents collision; it does not merge across sources.</text>
+
+  <!-- player_source_key -->
+  <rect class="panel-white" x="440" y="466" width="520" height="244"/>
+  <rect x="440" y="466" width="520" height="4" fill="#1e4d47"/>
+  <text class="box-title" x="456" y="492">player_source_key</text>
+  <text class="mono-small" x="456" y="510">PK: (source_system, source_player_id, source_team_id)</text>
+  <line class="rule" x1="456" y1="520" x2="944" y2="520"/>
+  <text class="mono-th" x="456" y="538">source_system</text>
+  <text class="mono-th" x="568" y="538">source_player_id</text>
+  <text class="mono-th" x="680" y="538">source_team_id</text>
+  <text class="mono-th" x="790" y="538">internal</text>
+  <text class="mono-th" x="848" y="538">review</text>
+  <line class="rule" x1="456" y1="546" x2="944" y2="546"/>
+
+  <rect x="452" y="552" width="500" height="46" fill="#f2e1d8" stroke="#a8492b" stroke-dasharray="4 3"/>
+  <text class="mono" x="456" y="570" fill="#8b6517">whoscored</text>
+  <text class="mono" x="568" y="570">366116</text>
+  <text class="mono" x="680" y="570">31</text>
+  <text class="mono-bold" x="790" y="570" fill="#2e5d49">P1</text>
+  <text class="mono" x="848" y="570" fill="#a8492b">needs_review</text>
+  <text class="mono" x="456" y="592" fill="#8b6517">whoscored</text>
+  <text class="mono" x="568" y="592">366116</text>
+  <text class="mono" x="680" y="592">167</text>
+  <text class="mono-bold" x="790" y="592" fill="#2e5d49">P2</text>
+  <text class="mono" x="848" y="592" fill="#a8492b">needs_review</text>
+
+  <text class="mono" x="456" y="622" fill="#54456f">fotmob</text>
+  <text class="mono" x="568" y="622">366116</text>
+  <text class="mono" x="680" y="622">31</text>
+  <text class="mono-bold" x="790" y="622" fill="#2e5d49">P3</text>
+  <text class="mono" x="848" y="622" fill="#2f5d43">resolved</text>
+
+  <text class="small-note" x="456" y="652" fill="#a8492b">↳ Same (whoscored, 366116) group appears on two teams:</text>
+  <text class="small-note" x="456" y="670">P1 and P2 stay separate and both are flagged for human review.</text>
+  <text class="small-note" x="456" y="688">FotMob is a different namespace → P3 is separate and resolved.</text>
+
+  <!-- transaction rail -->
+  <rect class="panel" x="440" y="726" width="520" height="84"/>
+  <text class="mono-bold" x="456" y="750">ONE TRANSACTION</text>
+  <text class="mono-small" x="456" y="770">BEGIN → resolve teams → resolve players → write facts → COMMIT ✓</text>
+  <text class="mono-small" x="456" y="792" fill="#a8492b">failure anywhere → ROLLBACK identities + facts (no orphan rows)</text>
+
+  <!-- Arrow col2 -> col3 -->
+  <path class="arrow" d="M968 404 H1020"/>
+  <text class="mono-small" x="968" y="392">write</text>
+  <text class="mono-small" x="962" y="426">facts</text>
+
+  <!-- Column 3: facts -->
+  <rect class="panel-white" x="1030" y="228" width="330" height="264"/>
+  <rect x="1030" y="228" width="330" height="4" fill="#1e4d47"/>
+  <text class="box-title" x="1042" y="258">player_match_stats</text>
+  <text class="mono-small" x="1042" y="278">source_system is in the PK</text>
+
+  <rect class="panel" x="1042" y="290" width="306" height="72"/>
+  <rect x="1042" y="290" width="4" height="72" fill="#8b6517"/>
+  <text class="mono-bold" x="1054" y="310" fill="#8b6517">source_system = whoscored</text>
+  <text class="mono" x="1054" y="330" fill="#1c1b16" style="font-size:12px">match 1983694 · player 366116 · team 31</text>
+  <text class="mono" x="1054" y="350">provider ids + T3 · P1</text>
+
+  <rect class="panel" x="1042" y="372" width="306" height="72"/>
+  <rect x="1042" y="372" width="4" height="72" fill="#54456f"/>
+  <text class="mono-bold" x="1054" y="392" fill="#54456f">source_system = fotmob</text>
+  <text class="mono" x="1054" y="412" fill="#1c1b16" style="font-size:12px">match 555 · player 366116 · team 31</text>
+  <text class="mono" x="1054" y="432">provider ids + T5 · P3</text>
+
+  <text class="small-note" x="1042" y="468">Same numbers → separate rows. Replaying WhoScored</text>
+  <text class="small-note" x="1042" y="484">upserts only its row; it never overwrites FotMob.</text>
+
+  <rect class="panel" x="1030" y="506" width="330" height="86"/>
+  <text class="mono-bold" x="1042" y="530">standings_snapshots</text>
+  <text class="mono-small" x="1042" y="550">PK includes source_system + team</text>
+  <text class="mono-small" x="1042" y="568">delete slice filters source_system</text>
+  <text class="mono-small" x="1042" y="586">v_latest_standings = one row per source</text>
+
+  <rect class="panel-good" x="1030" y="606" width="330" height="96"/>
+  <text class="mono-bold" x="1042" y="630" fill="#1e4d47">data/runs/&lt;run_id&gt;.json</text>
+  <text class="mono-small" x="1042" y="650">metrics receipt after every worker run</text>
+  <text class="mono-small" x="1042" y="668">22 fields · run_id · unexpected = 0</text>
+  <text class="mono-small" x="1042" y="686">identity coverage + review flags + fact rows</text>
+
+  <text class="small-note" x="1030" y="724">cross-source join:</text>
+  <text class="mono-small" x="1030" y="744">JOIN dim_team USING (dataderby_team_id)</text>
+  <text class="mono-small" x="1030" y="762">JOIN dim_player USING (dataderby_player_id)</text>
+
+  <!-- Bottom panels -->
+  <line class="strong-rule" x1="40" y1="842" x2="1360" y2="842"/>
+
+  <!-- Gains -->
+  <text class="col-head" x="40" y="878" fill="#1e4d47">WHAT IT BUYS YOU</text>
+  <text class="col-sub" x="40" y="898">Green = safe data movement</text>
+
+  <g>
+    <rect class="panel-good" x="40" y="916" width="300" height="96"/>
+    <rect x="40" y="916" width="4" height="96" fill="#1e4d47"/>
+    <text class="card-title" x="54" y="940">No 42 ↔ 42 collision</text>
+    <text class="card-body" x="54" y="962">whoscored/42 → T1</text>
+    <text class="card-body" x="54" y="982">fotmob/42 → T2 · both rows survive</text>
+
+    <rect class="panel-good" x="354" y="916" width="300" height="96"/>
+    <rect x="354" y="916" width="4" height="96" fill="#1e4d47"/>
+    <text class="card-title" x="368" y="940">Provenance stays on facts</text>
+    <text class="card-body" x="368" y="962">provider ids + source_system</text>
+    <text class="card-body" x="368" y="982">trace any row back to its payload</text>
+
+    <rect class="panel-good" x="40" y="1026" width="300" height="96"/>
+    <rect x="40" y="1026" width="4" height="96" fill="#1e4d47"/>
+    <text class="card-title" x="54" y="1050">Idempotent replay</text>
+    <text class="card-body" x="54" y="1072">replay one source payload</text>
+    <text class="card-body" x="54" y="1092">upserts only that source's rows</text>
+
+    <rect class="panel-good" x="354" y="1026" width="300" height="96"/>
+    <rect x="354" y="1026" width="4" height="96" fill="#1e4d47"/>
+    <text class="card-title" x="368" y="1050">Providers coexist</text>
+    <text class="card-body" x="368" y="1072">compare xG models side by side</text>
+    <text class="card-body" x="368" y="1092">no source overwrites another</text>
+
+    <rect class="panel-good" x="40" y="1136" width="300" height="96"/>
+    <rect x="40" y="1136" width="4" height="96" fill="#1e4d47"/>
+    <text class="card-title" x="54" y="1160">Stable internal joins</text>
+    <text class="card-body" x="54" y="1182">cross-source query uses</text>
+    <text class="card-body" x="54" y="1202">dataderby_team_id / player_id</text>
+
+    <rect class="panel-good" x="354" y="1136" width="300" height="96"/>
+    <rect x="354" y="1136" width="4" height="96" fill="#1e4d47"/>
+    <text class="card-title" x="368" y="1160">New source = new label</text>
+    <text class="card-body" x="368" y="1182">add sofascore without</text>
+    <text class="card-body" x="368" y="1202">rewriting keys or collision logic</text>
+  </g>
+
+  <!-- Costs -->
+  <text class="col-head" x="720" y="878" fill="#a8492b">WHAT IT COSTS / WATCH</text>
+  <text class="col-sub" x="720" y="898">Amber = real operational discipline</text>
+
+  <g>
+    <rect class="panel-warn" x="720" y="916" width="300" height="96"/>
+    <rect x="720" y="916" width="4" height="96" fill="#a8492b"/>
+    <text class="card-title" x="734" y="940">Filter every delete/query</text>
+    <text class="card-body" x="734" y="962">forget source_system in a slice delete</text>
+    <text class="card-body" x="734" y="982">→ can wipe another provider's rows</text>
+
+    <rect class="panel-warn" x="1034" y="916" width="300" height="96"/>
+    <rect x="1034" y="916" width="4" height="96" fill="#a8492b"/>
+    <text class="card-title" x="1048" y="940">Wider keys</text>
+    <text class="card-body" x="1048" y="962">extra column in PKs/indexes</text>
+    <text class="card-body" x="1048" y="982">more verbose SQL and joins</text>
+
+    <rect class="panel-warn" x="720" y="1026" width="300" height="96"/>
+    <rect x="720" y="1026" width="4" height="96" fill="#a8492b"/>
+    <text class="card-title" x="734" y="1050">No auto cross-source merge</text>
+    <text class="card-body" x="734" y="1072">fotmob/42 → T2 ≠ whoscored/42 → T1</text>
+    <text class="card-body" x="734" y="1092">merge policy is a future workflow</text>
+
+    <rect class="panel-warn" x="1034" y="1026" width="300" height="96"/>
+    <rect x="1034" y="1026" width="4" height="96" fill="#a8492b"/>
+    <text class="card-title" x="1048" y="1050">Facts are WhoScored-shaped</text>
+    <text class="card-body" x="1048" y="1072">columns still say whoscored_*</text>
+    <text class="card-body" x="1048" y="1092">new provider needs source-aware writes</text>
+
+    <rect class="panel-warn" x="720" y="1136" width="300" height="96"/>
+    <rect x="720" y="1136" width="4" height="96" fill="#a8492b"/>
+    <text class="card-title" x="734" y="1160">Don't double-sum xG</text>
+    <text class="card-body" x="734" y="1182">summing all sources counts reality twice</text>
+    <text class="card-body" x="734" y="1202">pick a source or define priority</text>
+
+    <rect class="panel-warn" x="1034" y="1136" width="300" height="96"/>
+    <rect x="1034" y="1136" width="4" height="96" fill="#a8492b"/>
+    <text class="card-title" x="1048" y="1160">Validate the string</text>
+    <text class="card-body" x="1048" y="1182">a typo like whoscore creates a new</text>
+    <text class="card-body" x="1048" y="1202">namespace → use enum / CHECK</text>
+  </g>
+
+  <!-- Contrast strip -->
+  <rect x="40" y="1256" width="1294" height="56" fill="#f2e1d8" stroke="#a8492b" stroke-width="1"/>
+  <rect x="40" y="1256" width="4" height="56" fill="#a8492b"/>
+  <text class="mono-bold" x="58" y="1280" fill="#a8492b">WITHOUT source_system</text>
+  <text class="mono" x="242" y="1280">team_source_key(42) has one slot → collision / overwrite; a standings delete can wipe the other provider.</text>
+  <text class="mono-bold" x="58" y="1302" fill="#1e4d47">WITH source_system</text>
+  <text class="mono" x="242" y="1302">two namespaced keys coexist → two rows, one per provider; internal IDs stay stable for joins.</text>
+
+  <!-- Footer -->
+  <line class="rule" x1="40" y1="1334" x2="1360" y2="1334"/>
+  <text class="footer" x="40" y="1356">Implemented in src/dataderby/identity.py · sql/002_duckdb_analytics.sql · checked by scripts/eval_v1.py (11/11)</text>
+  <text class="footer" x="1360" y="1356" text-anchor="end">Data Derby · V1 production core</text>
+</svg>
