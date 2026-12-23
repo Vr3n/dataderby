@@ -140,7 +140,7 @@ strong{font-weight:700}
 .ch-head .lede{margin:0;max-width:820px;font-size:17px;color:var(--muted)}
 .ch-facts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .act-1{--ch-color:var(--live)} .act-2{--ch-color:var(--sqlite)} .act-3{--ch-color:var(--bronze)} .act-4{--ch-color:var(--duck)}
-.act-5{--ch-color:var(--fotmob)} .act-6{--ch-color:var(--live)} .act-7{--ch-color:var(--bad)} .act-8{--ch-color:var(--good)}
+.act-5{--ch-color:var(--fotmob)} .act-6{--ch-color:var(--live)} .act-7{--ch-color:var(--bad)} .act-8{--ch-color:var(--good)} .act-9{--ch-color:var(--duck)} .act-10{--ch-color:var(--sofa)}
 .act-glossary{--ch-color:var(--info)} .act-interview{--ch-color:var(--sofa)} .act-living{--ch-color:var(--bronze)}
 .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -203,7 +203,7 @@ th{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter
 tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:right;font-family:var(--font-mono)}
 /* timeline */
-.timeline{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:10px}
+.timeline{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin-top:10px}
 .tl-step{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px;border-top:3px solid var(--ch-color,var(--live))}
 .tl-step .t{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
 .tl-step b{display:block;font-family:var(--font-serif);font-size:14px;margin:4px 0}
@@ -245,6 +245,171 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
 .qa .dont{font-size:12px;color:var(--bad);font-weight:600}
 .qa.hidden{display:none}
 .two-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* act 9: Feynman cards, flow diagrams, run receipt */
+.act9-feynman{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.act9-fcard{border:1px solid var(--line);border-radius:12px;background:var(--paper-2);padding:13px 14px;border-top:3px solid var(--duck)}
+.act9-fcard:nth-child(2){border-top-color:var(--live)}
+.act9-fcard:nth-child(3){border-top-color:var(--bronze)}
+.act9-fcard span{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:700}
+.act9-fcard p{margin:6px 0 0;font-size:13.5px;line-height:1.5}
+.act9-block{border:1px solid var(--line);border-radius:14px;background:var(--paper-2);padding:16px 18px;margin-top:14px;overflow:hidden}
+.act9-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.act9-head h3{font-size:20px}
+.act9-num{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--duck-soft);color:var(--duck);font-family:var(--font-mono);font-weight:800;font-size:12px;border:1px solid color-mix(in srgb,var(--duck) 35%,var(--line));flex:none}
+.act9-frame,.act9-pull{margin:8px 0 10px;max-width:980px;font-size:14px}
+.act9-pull{color:var(--ink)}
+.act9-flow{display:grid;grid-template-columns:minmax(0,1fr) 88px minmax(0,1fr) 104px minmax(0,1fr);gap:10px;align-items:center;margin:14px 0}
+.flow-col{display:grid;gap:8px}
+.flow-source,.flow-internal,.flow-review{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px 12px}
+.flow-source{border-left:3px solid var(--bronze)}
+.flow-source.alt{border-left-color:var(--sofa)}
+.flow-internal{border-left:3px solid var(--duck)}
+.flow-review{border-left:3px solid var(--warn);background:var(--warn-soft)}
+.flow-source small,.flow-internal small,.flow-review small{display:block;font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.flow-source b,.flow-internal b,.flow-review b{display:block;font-size:14px;margin:2px 0}
+.flow-source span,.flow-internal span,.flow-review span{display:block;font-size:11.5px;color:var(--muted);line-height:1.35}
+.flow-arrow{display:grid;gap:6px;justify-items:stretch;text-align:center;font-family:var(--font-mono);font-size:10px;color:var(--muted)}
+.flow-arrow.warn{color:var(--warn)}
+.flow-line{display:block;height:2px;width:100%;border-radius:999px;background:linear-gradient(90deg,var(--line),var(--duck));position:relative;overflow:visible}
+.flow-arrow.warn .flow-line{background:linear-gradient(90deg,var(--line),var(--warn))}
+.flow-line::after{content:"";position:absolute;top:-2px;left:0;width:6px;height:6px;border-radius:50%;background:var(--duck);animation:act9-travel 2.6s ease-in-out infinite}
+.flow-arrow.warn .flow-line::after{background:var(--warn);animation-delay:.5s}
+@keyframes act9-travel{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 6px);opacity:0}}
+.act9-evidence{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.act9-states{position:relative;margin:14px 0 20px;padding-bottom:2px}
+.act9-states::after{content:"";position:absolute;left:0;bottom:-7px;width:72px;height:3px;border-radius:999px;background:linear-gradient(90deg,transparent,var(--duck),transparent);animation:act9-scan 4.2s linear infinite;pointer-events:none}
+@keyframes act9-scan{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:calc(100% - 72px);opacity:0}}
+.act9-substates{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.act9-substates i{font-style:normal;font-family:var(--font-mono);font-size:9.5px;padding:2px 5px;border-radius:5px;border:1px dashed color-mix(in srgb,var(--duck) 55%,var(--line));background:var(--paper-2);color:var(--ink);white-space:nowrap}
+.act9-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--muted);margin:-6px 0 10px}
+.act9-legend span{display:inline-flex;align-items:center;gap:6px}
+.act9-legend .dot{display:inline-block;width:11px;height:11px;border-radius:4px;border:1px solid var(--duck);background:var(--paper)}
+.act9-legend .dot.dashed{border-style:dashed;background:var(--duck-soft)}
+.act9-run{margin:12px 0}
+.act9-receipt{border:1px solid color-mix(in srgb,var(--duck) 40%,var(--line));border-radius:12px;background:var(--paper);padding:12px 14px;position:relative;overflow:hidden}
+.act9-receipt::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,color-mix(in srgb,var(--duck-soft) 60%,transparent) 50%,transparent 65%);transform:translateX(-100%);animation:act9-shine 5.4s ease-in-out infinite;pointer-events:none}
+@keyframes act9-shine{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
+.receipt-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed var(--line);position:relative;z-index:1}
+.receipt-head .mono{font-size:12px;margin-right:auto}
+.receipt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:relative;z-index:1}
+.receipt-grid>div{border:1px solid var(--line);border-radius:9px;background:var(--paper-2);padding:8px 10px}
+.receipt-grid small{display:block;font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.receipt-grid b{display:block;font-family:var(--font-serif);font-size:20px;line-height:1.1;margin:2px 0}
+.receipt-grid span{display:block;font-size:10.5px;color:var(--muted);line-height:1.3}
+.act9-lever{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr) 56px minmax(0,1fr);gap:10px;align-items:center;margin:14px 0 10px}
+.lever-step{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px 12px;text-align:center}
+.lever-step b{display:block;font-family:var(--font-serif);font-size:15px}
+.lever-step span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.lever-step.gate{border-color:color-mix(in srgb,var(--good) 45%,var(--line));background:var(--fotmob-soft)}
+.lever-arrow{display:grid;align-items:center}
+.act9-bottom{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;align-items:start;margin-top:14px}
+.act9-bottom .callout{margin:0}
+.act9-open h3{font-size:16px}
+.act9-open ul{margin:0;font-size:13px}
+@media (max-width: 1000px){
+  .act9-flow{grid-template-columns:1fr}
+  .flow-arrow{grid-auto-flow:column;justify-content:start;align-items:center;justify-items:start;gap:6px;text-align:left}
+  .flow-arrow .flow-line{display:none}
+  .flow-arrow span::after{content:" ↓"}
+  .act9-lever{grid-template-columns:1fr}
+  .lever-arrow{display:none}
+  .act9-bottom{grid-template-columns:1fr}
+}
+@media (max-width: 760px){
+  .act9-feynman{grid-template-columns:1fr}
+  .receipt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* act 10: evals dashboard, bars, use map */
+.act-10{--ch-color:var(--sofa)}
+.act10-feynman{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.act10-fcard{border:1px solid var(--line);border-radius:12px;background:var(--paper-2);padding:13px 14px;border-top:3px solid var(--sofa)}
+.act10-fcard:nth-child(2){border-top-color:var(--duck)}
+.act10-fcard:nth-child(3){border-top-color:var(--bronze)}
+.act10-fcard span{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:700}
+.act10-fcard p{margin:6px 0 0;font-size:13.5px;line-height:1.5}
+.act10-block{border:1px solid var(--line);border-radius:14px;background:var(--paper-2);padding:16px 18px;margin-top:14px;overflow:hidden}
+.act10-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.act10-head h3{font-size:20px}
+.act10-num{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--sofa-soft);color:var(--sofa);font-family:var(--font-mono);font-weight:800;font-size:12px;border:1px solid color-mix(in srgb,var(--sofa) 35%,var(--line));flex:none}
+.act10-why-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.act10-choice{border:1px solid var(--line);border-radius:11px;background:var(--paper);padding:12px 13px}
+.act10-choice.good-choice{border-color:color-mix(in srgb,var(--good) 45%,var(--line));background:var(--fotmob-soft)}
+.act10-choice h4{font-size:15px;margin:6px 0 6px;font-family:var(--font-serif)}
+.act10-choice ul{margin:0;font-size:12.5px}
+.act10-use-map{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr) 48px minmax(0,1fr) 48px minmax(0,1fr);gap:8px;align-items:center;margin:12px 0}
+.use-node{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px;min-height:98px}
+.use-node small{display:block;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.08em;color:var(--muted)}
+.use-node b{display:block;font-family:var(--font-mono);font-size:12px;margin:4px 0;overflow-wrap:anywhere}
+.use-node span{display:block;font-size:11px;color:var(--muted);line-height:1.35}
+.use-node.lever{border-top:3px solid var(--bronze)}
+.use-node.tests{border-top:3px solid var(--live)}
+.use-node.worker{border-top:3px solid var(--duck)}
+.use-node.review{border-top:3px solid var(--sofa)}
+.use-arrow{display:grid;align-items:center}
+.act10-pull{margin:10px 0 0;max-width:980px;font-size:14px}
+.act10-dashboard{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.14fr) minmax(0,1.14fr);gap:12px;align-items:stretch}
+.act10-dashboard.lower{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);margin-top:12px}
+.act10-score,.act10-chart{border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:13px}
+.act10-chart h4{font-size:14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.act10-chart h4 .small{font-family:var(--font-mono);font-size:10px;font-weight:400}
+.score-ring{width:142px;height:142px;border-radius:50%;margin:4px auto 10px;display:grid;place-items:center;background:conic-gradient(var(--good) calc(var(--p)*1%),var(--paper-2) 0);position:relative}
+.score-ring::before{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--paper);border:1px solid var(--line)}
+.score-ring>div{position:relative;z-index:1;text-align:center}
+.score-ring b{display:block;font-family:var(--font-serif);font-size:31px;line-height:1}
+.score-ring span{font-size:10.5px;color:var(--muted)}
+.score-legend{display:grid;gap:5px;font-size:11.5px;color:var(--muted)}
+.score-legend span{display:flex;align-items:center;gap:6px}
+.score-legend .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}
+.score-legend .dot.good{background:var(--good)}
+.score-legend .dot.warn{background:var(--warn)}
+.act10-bars{display:grid;gap:7px}
+.eval-bar-row{display:grid;grid-template-columns:minmax(88px,132px) minmax(0,1fr) 24px;gap:8px;align-items:center;font-size:11px}
+.eval-bar-label{font-family:var(--font-mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eval-bar-track{height:16px;border-radius:5px;background:var(--paper-2);border:1px solid var(--line);overflow:hidden}
+.eval-bar-fill{display:block;height:100%;width:var(--w);border-radius:4px;background:linear-gradient(90deg,var(--duck),var(--live))}
+.js .eval-bar-fill{width:0;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.js .in .eval-bar-fill{width:var(--w)}
+.eval-bar-fill.bad{background:linear-gradient(90deg,var(--bad),color-mix(in srgb,var(--bad) 65%,var(--warn)))}
+.eval-bar-fill.pending{background:linear-gradient(90deg,var(--sqlite),color-mix(in srgb,var(--sqlite) 65%,var(--live)))}
+.eval-bar-fill.fetched{background:linear-gradient(90deg,var(--bronze),color-mix(in srgb,var(--bronze) 65%,var(--warn)))}
+.eval-bar-fill.progress{background:linear-gradient(90deg,var(--live),var(--duck))}
+.eval-bar-fill.good{background:linear-gradient(90deg,var(--good),var(--duck))}
+.eval-bar-row b{font-family:var(--font-mono);font-size:11px;text-align:right}
+.act10-seg{display:flex;height:18px;border-radius:999px;overflow:hidden;border:1px solid var(--line);background:var(--paper-2);margin-bottom:10px}
+.act10-seg .seg{display:block;height:100%}
+.act10-seg .seg.on{flex:10;background:linear-gradient(90deg,var(--duck),var(--live))}
+.act10-seg .seg.off{flex:1;background:repeating-linear-gradient(45deg,var(--warn-soft),var(--warn-soft) 4px,var(--paper-2) 4px,var(--paper-2) 8px)}
+.act10-substate-list{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--paper-2);padding:4px 7px;font-family:var(--font-mono);font-size:10px}
+.pill b{color:var(--duck)}
+.pill.off{border-style:dashed;color:var(--muted)}
+.pill.off b{color:var(--warn)}
+.act10-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.check-group{border:1px solid var(--line);border-radius:9px;background:var(--paper-2);padding:8px 9px}
+.check-group b{display:block;font-family:var(--font-serif);font-size:13px;margin-bottom:4px}
+.check-group span{display:block;font-size:11px;color:var(--muted);line-height:1.35}
+.check-group span::before{content:"✓ ";color:var(--good);font-weight:800}
+.act10-evidence{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.act10-bottom{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;align-items:start;margin-top:14px}
+.act10-bottom .callout{margin:0}
+.act10-bottom code{word-break:break-word}
+.act10-open h3{font-size:16px}
+.act10-open ul{margin:0;font-size:13px}
+@media (max-width: 1100px){
+  .act10-use-map{grid-template-columns:1fr}
+  .use-arrow{display:none}
+  .act10-dashboard{grid-template-columns:1fr 1fr}
+  .act10-score{grid-column:1/-1}
+  .act10-dashboard.lower{grid-template-columns:1fr}
+}
+@media (max-width: 760px){
+  .act10-feynman,.act10-why-grid{grid-template-columns:1fr}
+  .act10-dashboard{grid-template-columns:1fr}
+  .act10-bottom{grid-template-columns:1fr}
+  .act10-check-grid{grid-template-columns:1fr}
+  .eval-bar-row{grid-template-columns:minmax(76px,110px) minmax(0,1fr) 20px}
+}
+@media print{.eval-bar-fill{width:var(--w)!important}}
 /* reveal + fallback */
 .js [data-reveal]{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s cubic-bezier(.2,.7,.2,1)}
 .js [data-reveal].in{opacity:1;transform:none}
@@ -325,6 +490,8 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <a href="#act-6"><span class="n">06</span><span>Live 4-match run</span></a>
         <a href="#act-7"><span class="n">07</span><span>Live surprises &amp; fixes</span></a>
         <a href="#act-8"><span class="n">08</span><span>Viability &amp; lock-in</span></a>
+        <a href="#act-9"><span class="n">09</span><span>V1 production core</span></a>
+        <a href="#act-10"><span class="n">10</span><span>Evals &amp; proof</span></a>
         <div class="grp">Reference</div>
         <a href="#glossary"><span class="n">G</span><span>Plain-English glossary</span></a>
         <a href="#interview"><span class="n">Q</span><span>Interview room</span></a>
@@ -342,9 +509,11 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           </div>
           <div class="hero-badges" aria-label="Status badges">
             <span class="tag live">● Live verified</span>
-            <span class="tag good">80 tests green</span>
+            <span class="tag good">94 tests green</span>
             <span class="tag bronze">16 Bronze gzip files</span>
             <span class="tag duck">SQLite + DuckDB</span>
+            <span class="tag live">V1 production core</span>
+            <span class="tag good">11/11 eval checks</span>
           </div>
         </div>
         <div class="hero-stats">
@@ -357,9 +526,9 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <div class="path-card">
             <h3>Read it your way</h3>
             <ul>
-              <li><strong>30-minute interview prep:</strong> Cover → Acts 6–8 → Interview Room → Red flags.</li>
-              <li><strong>Technical review:</strong> Acts 1–4 → Live run → Viability report links.</li>
-              <li><strong>Leadership story:</strong> Acts 1, 5, 7, 8 + "How the project evolved" timeline.</li>
+              <li><strong>30-minute interview prep:</strong> Cover → Acts 6–10 → Interview Room → Red flags.</li>
+              <li><strong>Technical review:</strong> Acts 1–4 → Live run → V1 production core → Evals → Viability report links.</li>
+              <li><strong>Leadership story:</strong> Acts 1, 5, 7, 8, 9, 10 + "How the project evolved" timeline.</li>
             </ul>
           </div>
           <div class="path-card">
@@ -368,7 +537,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <p class="small" style="margin-top:8px">Every claim below has a report, number, or frozen artifact behind it.</p>
           </div>
         </div>
-        <div class="timeline" aria-label="Eight-act evolution timeline">
+        <div class="timeline" aria-label="Ten-act evolution timeline">
           <div class="tl-step" style="--ch-color:var(--live)"><span class="t">ACT 1</span><b>Reset</b><span>One PC, one worker, three stores.</span></div>
           <div class="tl-step" style="--ch-color:var(--sqlite)"><span class="t">ACT 2</span><b>Harden</b><span>Contracts, retries, crash safety.</span></div>
           <div class="tl-step" style="--ch-color:var(--bronze)"><span class="t">ACT 3</span><b>Probe</b><span>One page = all match data.</span></div>
@@ -377,6 +546,8 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <div class="tl-step" style="--ch-color:var(--live)"><span class="t">ACT 6</span><b>Live</b><span>4 real matches, 16 requests.</span></div>
           <div class="tl-step" style="--ch-color:var(--bad)"><span class="t">ACT 7</span><b>Surprises</b><span>Five real bugs &amp; fixes.</span></div>
           <div class="tl-step" style="--ch-color:var(--good)"><span class="t">ACT 8</span><b>Lock in</b><span>Rerun, verify, ask sign-off.</span></div>
+          <div class="tl-step" style="--ch-color:var(--duck)"><span class="t">ACT 9</span><b>V1 core</b><span>Identity, statecharts, metrics, evals.</span></div>
+          <div class="tl-step" style="--ch-color:var(--sofa)"><span class="t">ACT 10</span><b>Evals</b><span>11 checks · one JSON report.</span></div>
         </div>
       </section>
 
@@ -706,6 +877,267 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <div class="callout good"><strong>Evidence for senior review</strong><a href="v1-live-fixes-viability.md">v1-live-fixes-viability.md</a> · <a href="v1-live-4match-run.md">v1-live-4match-run.md</a> · <code>fix_viability.json</code> · <code>mock_run_after_live_fixes/</code></div>
       </section>
 
+      <section class="chapter act-9" id="act-9" data-reveal>
+        <header class="ch-head">
+          <div>
+            <p class="kicker">Act 9 · V1 production core</p>
+            <h2>Make the invisible rules visible</h2>
+            <p class="lede">Every V1 run now rests on three plain ideas. Keys keep sources apart, an observer names hidden waits without adding statuses, and one JSON receipt makes the run checkable.</p>
+          </div>
+          <div class="ch-facts"><span class="tag good">94 tests green</span><span class="tag good">all_passed = true</span><span class="tag duck">11/11 eval checks</span><span class="tag bronze">ADR 0002</span></div>
+        </header>
+
+        <div class="act9-feynman">
+          <div class="act9-fcard">
+            <span>1 · KEYS</span>
+            <p>Two libraries can both label a book <b>“42”</b>. Keep the library name on the label, then give each book its own internal shelf number.</p>
+          </div>
+          <div class="act9-fcard">
+            <span>2 · STATES</span>
+            <p>A job row stores only five statuses: <b>pending, in_progress, fetched, parsed, failed</b>. Two <code>pending</code> jobs can mean different things — one is due now, another is scheduled for 15:00. After each run, an observer derives these hidden phases from timestamps and counters instead of adding more status columns.</p>
+          </div>
+          <div class="act9-fcard">
+            <span>3 · RECEIPT</span>
+            <p>Every worker run leaves <b>one JSON receipt</b>. Evals rebuild fresh databases and fail on any missing field or unexpected move.</p>
+          </div>
+        </div>
+
+        <article class="act9-block">
+          <div class="act9-head"><span class="act9-num">1</span><h3>Keys stay source-scoped; people stay distinct</h3></div>
+          <p class="act9-frame">When WhoScored and FotMob both return “42”, they are not the same team. When one player ID appears on two teams, they are not safely the same person.</p>
+          <div class="act9-flow" role="img" aria-label="WHOSCORED 42 and FOTMOB 42 resolve to separate internal team IDs. A player ID on a first team resolves to one internal player; the same player ID on a second team gets a new internal player and flags the whole group for review.">
+            <div class="flow-col">
+              <div class="flow-source"><small>WHOSCORED · team 42</small><b>source label</b><span>kept on every fact row</span></div>
+              <div class="flow-source alt"><small>FOTMOB · team 42</small><b>source label</b><span>same number, different namespace</span></div>
+            </div>
+            <div class="flow-arrow"><span>resolve</span><i class="flow-line"></i></div>
+            <div class="flow-col">
+              <div class="flow-internal"><small>dim_team</small><b>internal #1</b><span>WHOSCORED · team 42</span></div>
+              <div class="flow-internal"><small>dim_team</small><b>internal #2</b><span>FOTMOB · team 42</span></div>
+            </div>
+            <div class="flow-arrow warn"><span>same player ID, second team</span><i class="flow-line"></i></div>
+            <div class="flow-col">
+              <div class="flow-internal"><small>player key</small><b>team 31 → #3</b><span>first mapping: resolved</span></div>
+              <div class="flow-review"><small>player key</small><b>team 167 → #4</b><span>whole group flagged needs_review</span></div>
+            </div>
+          </div>
+          <p class="act9-pull">Rows are preserved, never guessed away. Identity writes share the fact transaction, so a failed write rolls back new mappings too; placeholder names enrich when a later row supplies the real name.</p>
+          <div class="act9-evidence"><span class="tag good">18 internal teams</span><span class="tag good">6 internal players</span><span class="tag warn">4 review mappings</span><span class="tag warn">2 duplicate groups</span><span class="tag duck">team-qualified player keys</span></div>
+        </article>
+
+        <article class="act9-block">
+          <div class="act9-head"><span class="act9-num">2</span><h3>Five explicit states, hidden phases observed</h3></div>
+          <p class="act9-frame">The job row stores only five explicit states. Hidden phases such as “waiting for kickoff” or “lease went stale” are derived after the run from timestamps and counters.</p>
+          <div class="state-row act9-states" role="img" aria-label="Five explicit job states: pending with hidden substates pending_due and scheduled_future; in_progress with active_lease and stale_lease; fetched with ready_to_parse and retry_scheduled; parsed with parsed_complete; failed with match_timeout, after_fetch, after_parse and without_attempts.">
+            <div class="state active"><b>pending</b><span>explicit status</span><div class="act9-substates"><i>pending_due</i><i>scheduled_future</i></div></div>
+            <div class="state wait"><b>in_progress</b><span>explicit status</span><div class="act9-substates"><i>active_lease</i><i>stale_lease</i></div></div>
+            <div class="state raw"><b>fetched</b><span>explicit status</span><div class="act9-substates"><i>ready_to_parse</i><i>retry_scheduled</i></div></div>
+            <div class="state end"><b>parsed</b><span>explicit status</span><div class="act9-substates"><i>parsed_complete</i></div></div>
+            <div class="state bad"><b>failed</b><span>explicit status</span><div class="act9-substates"><i>match_timeout</i><i>after_fetch</i><i>after_parse</i><i>without_attempts</i></div></div>
+          </div>
+          <div class="act9-legend"><span><i class="dot"></i> solid chip = SQL status</span><span><i class="dot dashed"></i> dashed pill = observed substate</span></div>
+          <p class="act9-pull">Every transition writes an event row; the observer maps its status pair and error code to a declared trigger. The eval saw <b>30 events, 8 observed edge types and 0 unexpected</b>, and detected <b>10 of 11</b> implicit categories across 11 jobs. The 11th, <code>failed_without_attempts</code>, is a defensive unit-tested branch.</p>
+          <div class="act9-evidence"><span class="tag duck">5 explicit states</span><span class="tag duck">12 declared transitions</span><span class="tag good">0 unexpected</span><span class="tag">10/11 implicit categories</span></div>
+        </article>
+
+        <article class="act9-block">
+          <div class="act9-head"><span class="act9-num">3</span><h3>One run, one receipt, one repeatable eval</h3></div>
+          <p class="act9-frame">A run without a receipt is just a rumor. <code>run_due</code> writes <code>data/runs/&lt;run_id&gt;.json</code> in a <code>finally</code> block, even when the queue is idle.</p>
+          <div class="act9-run">
+            <div class="act9-receipt">
+              <div class="receipt-head"><span class="mono">data/runs/&lt;run_id&gt;.json</span><span class="tag good">22 fields</span><span class="tag bronze">write in finally</span></div>
+              <div class="receipt-grid">
+                <div><small>jobs</small><b>11</b><span>3 failed · 2 fetched · 2 in_progress · 1 parsed · 3 pending</span></div>
+                <div><small>events</small><b>30</b><span>8 observed edge types</span></div>
+                <div><small>unexpected</small><b>0</b><span>edge + trigger checked</span></div>
+                <div><small>retry / parse</small><b>1 / 2</b><span>from append-only events</span></div>
+                <div><small>implicit phases</small><b>10</b><span>reachable categories observed</span></div>
+                <div><small>fact rows</small><b>2 · 10 · 2 · 2 · 2</b><span>match · standings · team · player · summary</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="act9-lever" role="img" aria-label="Worker run writes a JSON receipt; the eval lever creates fresh stores; the gate passes all 11 checks or exits non-zero.">
+            <div class="lever-step"><b>Worker run</b><span><code>run_due</code> writes receipt</span></div>
+            <div class="lever-arrow"><i class="flow-line"></i></div>
+            <div class="lever-step"><b>Eval lever</b><span><code>scripts/eval_v1.py</code> uses fresh stores</span></div>
+            <div class="lever-arrow"><i class="flow-line"></i></div>
+            <div class="lever-step gate"><b>Gate</b><span>11/11 checks or non-zero exit</span></div>
+          </div>
+          <p class="act9-pull">The receipt makes a run inspectable without logs. The eval makes the same claims re-provable: <b>11/11 checks pass</b>, and <b>94 tests</b> cover rollback, timestamp reads, rejected legacy databases, canonical enrichment, triggers and implicit branches.</p>
+        </article>
+
+        <div class="act9-bottom">
+          <div class="callout good"><strong>Evidence for V1 core review</strong><a href="v1-production-implementation.md">v1-production-implementation.md</a> · <a href="v1-production-implementation.html">visual report</a> · <a href="../design/v1-statecharts.md">statechart design</a> · <a href="../adr/0002-multisource-identity-and-statecharts.md">ADR 0002</a> · <code>eval_report.json</code> (<code>all_passed = true</code>)</div>
+          <div class="panel act9-open">
+            <h3>Still open (honest limits)</h3>
+            <ul>
+              <li>Live Patchright fetch/parse still sits in demo scripts; next step moves it behind this core.</li>
+              <li>No operator UI yet for confirming <code>needs_review</code> mappings.</li>
+              <li>Pre-V1 DuckDB files are rejected with a rebuild path; automatic migration is deferred.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter act-10" id="act-10" data-reveal>
+        <header class="ch-head">
+          <div>
+            <p class="kicker">Act 10 · Evals &amp; proof</p>
+            <h2>Rehearse the whole run, then grade the receipt</h2>
+            <p class="lede">Unit tests check each instrument. The V1 eval flies the whole plane in a simulator: fresh SQLite and DuckDB stores, no network, eleven checks and one JSON report.</p>
+          </div>
+          <div class="ch-facts"><span class="tag good">11/11 checks</span><span class="tag good">all_passed = true</span><span class="tag duck">0 unexpected transitions</span><span class="tag bronze">eval_report.json</span></div>
+        </header>
+
+        <div class="act10-feynman">
+          <div class="act10-fcard">
+            <span>WHY AN EVAL, NOT JUST TESTS?</span>
+            <p>A unit test checks one gauge. An eval starts the engine with fresh databases and checks the whole trip from job enqueue to DuckDB facts, metrics receipt and implicit states.</p>
+          </div>
+          <div class="act10-fcard">
+            <span>WHY THIS EVAL?</span>
+            <p>It is deterministic, offline and contract-shaped. It asserts declared transitions and the exact metric key set, not whatever the code happens to print that day.</p>
+          </div>
+          <div class="act10-fcard">
+            <span>WHERE IS IT USED?</span>
+            <p><code>scripts/eval_v1.py</code> is the lever; pytest pins the same contracts; every worker run writes the same metrics contract to <code>data/runs/&lt;run_id&gt;.json</code>.</p>
+          </div>
+        </div>
+
+        <article class="act10-block">
+          <div class="act10-head"><span class="act10-num">1</span><h3>Why this particular eval exists</h3></div>
+          <div class="act10-why-grid">
+            <div class="act10-choice good-choice">
+              <span class="tag good">Chosen</span>
+              <h4>Deterministic scenario eval</h4>
+              <ul>
+                <li>Fresh SQLite + DuckDB stores each run.</li>
+                <li>No network; clock fixed at <code>2026-12-23T12:00:00Z</code>.</li>
+                <li>Exercises lifecycle, identity, analytics, exact metrics and a real <code>run_due</code> artifact.</li>
+                <li>Writes <code>eval_report.json</code>; exits non-zero if any check fails.</li>
+              </ul>
+            </div>
+            <div class="act10-choice">
+              <span class="tag bad">Rejected</span>
+              <h4>Live network eval</h4>
+              <ul>
+                <li>Slow and flaky: browser, session, anti-bot gates.</li>
+                <li>Different data each run; exact counts cannot be pinned.</li>
+                <li>Live probes already cover source behavior separately.</li>
+              </ul>
+            </div>
+            <div class="act10-choice">
+              <span class="tag warn">Rejected alone</span>
+              <h4>Unit tests only</h4>
+              <ul>
+                <li>Fast and precise, but each test sees one function.</li>
+                <li>Misses cross-store order: SQLite job → DuckDB fact → metrics receipt.</li>
+                <li>Doesn't produce one auditable end-to-end report.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="callout"><strong>Feynman test</strong>If the eval passes, a reviewer can open one JSON file and see what was exercised, what passed and what the run looked like. If it fails, the report names the broken contract instead of “something broke”.</div>
+        </article>
+
+        <article class="act10-block">
+          <div class="act10-head"><span class="act10-num">2</span><h3>Where the eval is used</h3></div>
+          <div class="act10-use-map" role="img" aria-label="The eval lever runs scripts/eval_v1.py with fresh stores and 11 checks to write eval_report.json. Regression tests in tests/test_v1_production.py pin the same contracts. Worker runtime writes data/runs/<run_id>.json and metrics --json. Review uses eval_report.json as evidence.">
+            <div class="use-node lever"><small>1 · LEVER</small><b>scripts/eval_v1.py</b><span>fresh stores → 11 checks → <code>eval_report.json</code></span></div>
+            <div class="use-arrow"><i class="flow-line"></i></div>
+            <div class="use-node tests"><small>2 · REGRESSION</small><b>tests/test_v1_production.py</b><span>pytest pins the same contracts: 94 tests green</span></div>
+            <div class="use-arrow"><i class="flow-line"></i></div>
+            <div class="use-node worker"><small>3 · RUNTIME</small><b>run_due / metrics</b><span>writes <code>data/runs/&lt;run_id&gt;.json</code> and <code>metrics --json</code></span></div>
+            <div class="use-arrow"><i class="flow-line"></i></div>
+            <div class="use-node review"><small>4 · REVIEW</small><b>eval_report.json</b><span>review evidence for PRs, reports and this book</span></div>
+          </div>
+          <p class="act10-pull">One 22-field contract flows through all four places. The eval is not a side script; it is the rehearsal that keeps the worker receipt and the review evidence honest.</p>
+        </article>
+
+        <article class="act10-block">
+          <div class="act10-head"><span class="act10-num">3</span><h3>The eval dashboard: 11/11 checks, zero surprises</h3></div>
+          <div class="act10-dashboard">
+            <div class="act10-score">
+              <div class="score-ring" style="--p:100" role="img" aria-label="11 of 11 eval checks passed">
+                <div><b>11/11</b><span>checks pass</span></div>
+              </div>
+              <div class="score-legend">
+                <span><i class="dot good"></i> contract checks passed</span>
+                <span><i class="dot"></i> all_passed = true</span>
+                <span><i class="dot warn"></i> unexpected transitions = 0</span>
+              </div>
+            </div>
+            <div class="act10-chart">
+              <h4>Jobs by explicit state <span class="small">11 total</span></h4>
+              <div class="act10-bars" role="img" aria-label="Bar chart of 11 match jobs: failed 3, pending 3, fetched 2, in_progress 2, parsed 1.">
+                <div class="eval-bar-row"><span class="eval-bar-label">failed</span><div class="eval-bar-track"><i class="eval-bar-fill bad" style="--w:27.3%"></i></div><b>3</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">pending</span><div class="eval-bar-track"><i class="eval-bar-fill pending" style="--w:27.3%"></i></div><b>3</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">fetched</span><div class="eval-bar-track"><i class="eval-bar-fill fetched" style="--w:18.2%"></i></div><b>2</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">in_progress</span><div class="eval-bar-track"><i class="eval-bar-fill progress" style="--w:18.2%"></i></div><b>2</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">parsed</span><div class="eval-bar-track"><i class="eval-bar-fill good" style="--w:9.1%"></i></div><b>1</b></div>
+              </div>
+            </div>
+            <div class="act10-chart">
+              <h4>Observed transitions <span class="small">30 events · 0 unexpected</span></h4>
+              <div class="act10-bars" role="img" aria-label="Bar chart of observed transitions: none to pending 11, pending to in_progress 9, in_progress to fetched 4, in_progress to failed 2, and four other declared edges of count 1 each.">
+                <div class="eval-bar-row"><span class="eval-bar-label">none → pending</span><div class="eval-bar-track"><i class="eval-bar-fill pending" style="--w:100%"></i></div><b>11</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">pending → in_progress</span><div class="eval-bar-track"><i class="eval-bar-fill progress" style="--w:81.8%"></i></div><b>9</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">in_progress → fetched</span><div class="eval-bar-track"><i class="eval-bar-fill fetched" style="--w:36.4%"></i></div><b>4</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">in_progress → failed</span><div class="eval-bar-track"><i class="eval-bar-fill bad" style="--w:18.2%"></i></div><b>2</b></div>
+                <div class="eval-bar-row"><span class="eval-bar-label">other declared edges</span><div class="eval-bar-track"><i class="eval-bar-fill good" style="--w:36.4%"></i></div><b>4</b></div>
+              </div>
+              <p class="small" style="margin-top:6px">Other edges: fetched→parsed 1, in_progress→pending 1, fetched→failed 1, fetched→fetched 1.</p>
+            </div>
+          </div>
+
+          <div class="act10-dashboard lower">
+            <div class="act10-chart">
+              <h4>Hidden substate categories <span class="small">10 of 11 observed</span></h4>
+              <div class="act10-seg" role="img" aria-label="10 of 11 implicit substate categories observed in the eval; 1 defensive branch covered by a unit test.">
+                <i class="seg on"></i><i class="seg off"></i>
+              </div>
+              <div class="act10-substate-list">
+                <span class="pill">pending_scheduled_future <b>2</b></span>
+                <span class="pill">pending_due <b>1</b></span>
+                <span class="pill">in_progress_active_lease <b>1</b></span>
+                <span class="pill">in_progress_stale_lease <b>1</b></span>
+                <span class="pill">fetched_ready_to_parse <b>1</b></span>
+                <span class="pill">fetched_parse_retry_scheduled <b>1</b></span>
+                <span class="pill">parsed_complete <b>1</b></span>
+                <span class="pill">failed_match_timeout <b>1</b></span>
+                <span class="pill">failed_after_parse_attempts <b>1</b></span>
+                <span class="pill">failed_after_fetch_attempts <b>1</b></span>
+                <span class="pill off">failed_without_attempts <b>0 · unit test</b></span>
+              </div>
+            </div>
+            <div class="act10-chart">
+              <h4>11 checks, grouped by requirement</h4>
+              <div class="act10-check-grid">
+                <div class="check-group"><b>Statechart · 3</b><span>declared edges only</span><span>implicit detected</span><span>declared states</span></div>
+                <div class="check-group"><b>Identity · 2</b><span>multi-source teams</span><span>duplicate review</span></div>
+                <div class="check-group"><b>Analytics · 4</b><span>match internal IDs</span><span>standings IDs</span><span>season rows</span><span>identity populated</span></div>
+                <div class="check-group"><b>Metrics · 2</b><span>exact contract</span><span>worker artifact</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="act10-evidence">
+            <span class="tag good">18 internal teams</span><span class="tag good">6 internal players</span><span class="tag warn">4 review mappings</span><span class="tag warn">2 duplicate groups</span><span class="tag duck">2 player-match</span><span class="tag duck">10 standings</span><span class="tag duck">2 team xG</span><span class="tag duck">2 player xG</span><span class="tag duck">2 Summary</span>
+          </div>
+        </article>
+
+        <div class="act10-bottom">
+          <div class="callout good"><strong>Run it yourself</strong><code>uv run python scripts/eval_v1.py --out C:\Users\Viren\AppData\Local\Temp\opencode\v1_eval</code> → <code>eval_report.json</code> · <a href="v1-production-implementation.md">implementation report</a> · <a href="v1-production-implementation.html">visual report</a> · <a href="../design/v1-statecharts.md">statechart design</a></div>
+          <div class="panel act10-open">
+            <h3>What the eval deliberately does not prove</h3>
+            <ul>
+              <li>Live provider HTML or network behavior; that belongs to live probes and the next adapter phase.</li>
+              <li>Real elapsed time or browser pacing; clocks are fixed for determinism.</li>
+              <li>Player review UI; flags and metrics exist, the workflow is still open.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section class="chapter act-glossary" id="glossary" data-reveal>
         <header class="ch-head">
           <div><p class="kicker">Reference · plain English</p><h2>No jargon without a translation</h2><p class="lede">Say these in simple words when an interviewer asks “what does that mean?”</p></div>
@@ -725,13 +1157,19 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <div class="term"><b>Soft-404</b><span>HTTP status 200 but the body/redirect is an error page. Always inspect content and URL.</span></div>
           <div class="term"><b>SSR vs DOM</b><span>SSR is the server's raw HTML; DOM is what the browser shows after JavaScript runs.</span></div>
           <div class="term"><b>Partial result</b><span>Some states worked and some failed; stored as partial with the missing states named.</span></div>
+          <div class="term"><b>Explicit statechart</b><span>The named lifecycle states and the complete list of legal moves between them, kept in code.</span></div>
+          <div class="term"><b>Implicit substate</b><span>A real operational phase inferred from timestamps/counters (waiting, stale lease, retry) rather than a new status column.</span></div>
+          <div class="term"><b>Source key vs internal ID</b><span>Source key = provider's ID inside one source. Internal ID = Data Derby's stable key used to join across sources.</span></div>
+          <div class="term"><b>Review flag</b><span>A mapping marked <code>needs_review</code> instead of merged or dropped, so a human can confirm it.</span></div>
+          <div class="term"><b>Essential metrics</b><span>One compact JSON contract per run: job states, transitions, implicit substates, identity coverage and fact row counts.</span></div>
+          <div class="term"><b>Eval lever</b><span>A rerunnable script that creates fresh stores, exercises the contracts and exits non-zero when any check fails.</span></div>
         </div>
       </section>
 
       <section class="chapter act-interview" id="interview" data-reveal>
         <header class="ch-head">
           <div><p class="kicker">Interview room</p><h2>Explain it like an engineer, not a press release</h2><p class="lede">Short answers with numbers, one honest limitation, and a lesson. Expand a question to practise.</p></div>
-          <div class="ch-facts"><span class="tag sofa">24 Q&amp;A cards</span><span class="tag">90-second pitch</span></div>
+          <div class="ch-facts"><span class="tag sofa">27 Q&amp;A cards</span><span class="tag">90-second pitch</span></div>
         </header>
         <div class="pitch">
           <h3>The 90-second pitch</h3>
@@ -747,7 +1185,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <input class="qa-search" id="qaSearch" type="search" placeholder="Search questions or keywords (e.g. crash, PK, FotMob, robots)…" aria-label="Search interview questions">
           <button class="ctrl" id="qaOpen" type="button">Expand all</button>
           <button class="ctrl" id="qaClose" type="button">Collapse all</button>
-          <span class="small" id="qaCount">24 questions</span>
+          <span class="small" id="qaCount">27 questions</span>
         </div>
 
         <div class="qa-group">
@@ -849,7 +1287,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <div class="qa-group">
           <h3><span class="tag duck">G5</span> Testing &amp; evidence</h3>
           <details class="qa"><summary>How do you know the pipeline works?</summary><div class="a">
-            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li></ul>
+            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li><li>V1 production core eval: 11/11 checks pass, 0 unexpected transitions, 94 tests green.</li></ul>
             <div class="push"><strong>If they push:</strong> "Show evidence" → frozen trace, SQLite/DuckDB, Bronze hashes, and validation scripts.</div>
             <div class="dont">Don't say "it's tested" without naming the levels: unit/contract, offline integration, frozen live verification.</div>
           </div></details>
@@ -873,7 +1311,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <div class="qa-group">
           <h3><span class="tag good">G6</span> Production readiness &amp; next steps</h3>
           <details class="qa"><summary>What is missing before this is production-ready?</summary><div class="a">
-            <ul><li>Move live fetching/parsing out of demo scripts into <code>src/dataderby</code> behind the existing Fetcher seam.</li><li>Get senior sign-off / ADR for team-qualified PKs, rendered-DOM standings capture and partial team xG policy.</li><li>Resolve duplicate player ID meaning and team xG Home/Away parameters.</li><li>Run scheduler/runbook on one real matchday and monitor request/error metrics.</li></ul>
+            <ul><li>Move live fetching/parsing out of demo scripts into <code>src/dataderby</code> behind the existing Fetcher seam.</li><li>Get senior sign-off on ADR 0002 (multi-source keys, statecharts, metrics) and render the remaining live-fixes decisions.</li><li>Review the <code>needs_review</code> duplicate-player-ID mappings with an operator workflow and resolve team xG Home/Away parameters.</li><li>Run scheduler/runbook on one real matchday and monitor request/error metrics.</li></ul>
             <div class="push"><strong>If they push:</strong> "What would you do first?" → write the ADR and move the adapter with tests; then one-stage acceptance run.</div>
             <div class="dont">Don't call the demo script "production code."</div>
           </div></details>
@@ -891,6 +1329,25 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <ul><li>Live run broke on duplicate player IDs: the mock had never seen cross-team duplicates.</li><li>Standings raw HTML looked fine but had zero rows until JavaScript rendered.</li><li>Team xG returned HTTP 200 error redirects for most states.</li><li>Lesson: test against real data early, inspect content/status carefully, preserve raw evidence, and record partials and open items plainly.</li></ul>
             <div class="push"><strong>If they push:</strong> "What did that change in your design?" → team-qualified keys, DOM capture requirement, explicit partial-result policy, regression tests.</div>
             <div class="dont">Don't turn it into a heroic story of forcing blocked data; the stop rules mattered.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
+          <h3><span class="tag duck">G7</span> V1 production core</h3>
+          <details class="qa"><summary>Why add internal IDs when WhoScored works today?</summary><div class="a">
+            <ul><li>Two sources can use the same numeric ID for different teams or players; source-only keys collide.</li><li>I kept provider IDs plus <code>source_system</code> on facts for provenance and replay, and added bridge tables that map source keys to stable <code>dataderby_team_id</code> and <code>dataderby_player_id</code> values.</li><li>Player source keys are team-qualified: <code>(source_system, source_player_id, source_team_id)</code>.</li><li>A repeated player ID on another team gets a distinct internal ID and flags every mapping in that group <code>needs_review</code>; rows stay preserved instead of merged or dropped. Identity and fact writes share one DuckDB transaction, so a failed write rolls back new identities.</li><li>Placeholder canonical names enrich when a later standings or season row supplies the real name; implementation bugs found by an independent verifier were fixed and pinned by tests.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Show the evidence" → eval kept WHOSCORED 42 and FOTMOB 42 as different internal teams and flagged 4 mappings across 2 duplicate-player-ID groups; rollback tests leave all identity tables empty after a failed fact write.</div>
+            <div class="dont">Don't say the resolver merges players across sources or guesses that two same-ID rows are one person.</div>
+          </div></details>
+          <details class="qa"><summary>How do you keep a small state machine from hiding operational reality?</summary><div class="a">
+            <ul><li>The explicit match-job chart has five states - <code>pending</code>, <code>in_progress</code>, <code>fetched</code>, <code>parsed</code>, <code>failed</code> - and a declared table of allowed edges and triggers in <code>statecharts.py</code>.</li><li>After every run, the observer maps each event's status pair and error code to a trigger; any undeclared edge or trigger is reported.</li><li>Timing-based phases are inferred as implicit substates instead of new SQL statuses: scheduled-future vs due, active vs stale lease, parse-ready vs retry-scheduled, parsed-complete, and four failure reasons.</li><li>The eval produced 0 unexpected transitions and detected 10 of 11 implicit substate categories across 11 jobs; the 11th (<code>failed_without_attempts</code>) is a defensive unit-tested branch.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why not just add more statuses?" → each new status multiplies migration and guard logic; an observer surfaces the phase without widening the table's contract.</div>
+            <div class="dont">Don't claim implicit substates are stored transition states; they are derived after the run.</div>
+          </div></details>
+          <details class="qa"><summary>How do you know a run is healthy without reading logs?</summary><div class="a">
+            <ul><li>Every worker run has one 22-field <code>EssentialRunMetrics</code> contract: jobs by explicit state, observed and unexpected transitions, implicit substates, identity coverage and review flags, and fact row counts.</li><li><code>run_due</code> persists <code>data/runs/&lt;run_id&gt;.json</code> even on idle runs, and <code>dataderby process</code> prints the path. <code>dataderby metrics --json</code> prints the same contract on demand; <code>scripts/eval_v1.py</code> writes it into <code>eval_report.json</code> and exits non-zero if any check fails.</li><li>Current eval: 11/11 checks pass, 11 jobs, 30 events, 0 unexpected transitions, 94 tests green.</li></ul>
+            <div class="push"><strong>If they push:</strong> "Why is that an eval lever?" → it creates fresh SQLite and DuckDB stores every run, so identity, lifecycle, analytics and metrics are re-proven deterministically instead of asserted from memory.</div>
+            <div class="dont">Don't call it production monitoring; it is a deterministic local eval and operator metrics contract.</div>
           </div></details>
         </div>
 
@@ -956,6 +1413,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <li><a href="v1-local-architecture.md">V1 local architecture</a> · <a href="v1-phase0-hardening.md">Phase 0 hardening</a> · <a href="v1-scraping-endpoint-matrix.md">Scraping endpoint matrix</a></li>
             <li><a href="v1-mock-run.md">Mock run</a> · <a href="v1-live-4match-run.md">Live 4-match run</a> · <a href="v1-live-fixes-viability.md">Fixes &amp; viability review</a></li>
             <li><a href="v1-fotmob-research.md">FotMob research</a> · <a href="v1-sofascore-research.md">Sofascore research</a> · <a href="README.md">Report index</a></li>
+            <li><a href="v1-production-implementation.md">V1 production core report</a> · <a href="v1-production-implementation.html">visual report</a> · <a href="../design/v1-statecharts.md">statechart design</a> · <a href="../adr/0002-multisource-identity-and-statecharts.md">ADR 0002</a></li>
           </ul>
         </div>
       </section>

@@ -7,9 +7,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from dataderby.analytics import AnalyticsStore
+from dataderby.metrics import collect_essential_run_metrics
 from dataderby.ops import OpsStore
-from dataderby.pipeline import DirectoryFetcher, WorkerLocked, run_due
+from dataderby.pipeline import DirectoryFetcher, WorkerLocked, new_run_id, run_due
 from dataderby.settings import Settings
+from dataderby.timeutil import utc_now
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -41,6 +43,9 @@ def _parser() -> argparse.ArgumentParser:
     group = requeue.add_mutually_exclusive_group(required=True)
     group.add_argument("--match-id", type=int, action="append", dest="match_ids")
     group.add_argument("--all-failed", action="store_true")
+
+    metrics = sub.add_parser("metrics", help="Print essential V1 run metrics")
+    metrics.add_argument("--json", action="store_true")
     return parser
 
 
@@ -139,6 +144,7 @@ def _cmd_process(args: argparse.Namespace, settings: Settings) -> int:
         return EXIT_CONFIG
     ops = _open_ops(settings)
     analytics = _open_analytics(settings)
+    run_id = new_run_id(utc_now())
     try:
         try:
             outcomes = run_due(
@@ -147,6 +153,7 @@ def _cmd_process(args: argparse.Namespace, settings: Settings) -> int:
                 settings,
                 DirectoryFetcher(payload_dir),
                 max_jobs=args.limit,
+                run_id=run_id,
             )
         except WorkerLocked as exc:
             print(f"lock held: {exc}", file=sys.stderr)
@@ -158,6 +165,7 @@ def _cmd_process(args: argparse.Namespace, settings: Settings) -> int:
                 f"standings={outcome.standings_rows})"
             )
         print(f"processed: {len(outcomes)}")
+        print(f"metrics: {settings.run_metrics_path(run_id)}")
         terminal_failures = [
             outcome for outcome in outcomes if outcome.action in {"failed", "parse_failed"}
         ]
@@ -191,6 +199,37 @@ def _cmd_requeue(args: argparse.Namespace, settings: Settings) -> int:
         ops.close()
 
 
+def _cmd_metrics(args: argparse.Namespace, settings: Settings) -> int:
+    ops = _open_ops(settings)
+    analytics = _open_analytics(settings)
+    try:
+        metrics = collect_essential_run_metrics(
+            ops=ops,
+            analytics=analytics,
+            now=utc_now(),
+            stale_lease_minutes=settings.stale_lease_minutes,
+        )
+        if args.json:
+            print(json.dumps(metrics.to_dict(), indent=2, sort_keys=True))
+        else:
+            state_json = json.dumps(metrics.match_jobs_by_explicit_state, sort_keys=True)
+            implicit_json = json.dumps(metrics.implicit_substate_counts, sort_keys=True)
+            print(f"match_jobs_total: {metrics.match_jobs_total}")
+            print(f"match_jobs_by_explicit_state: {state_json}")
+            print(f"unexpected_transition_count: {len(metrics.unexpected_transition_counts)}")
+            print(f"implicit_substate_counts: {implicit_json}")
+            print(
+                "player_mappings_needing_review_count: "
+                f"{metrics.player_mappings_needing_review_count}"
+            )
+            print(f"player_match_rows: {metrics.player_match_rows}")
+            print(f"standings_rows: {metrics.standings_rows}")
+        return EXIT_OK
+    finally:
+        analytics.close()
+        ops.close()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local-only CLI.
 
@@ -213,6 +252,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_process(args, settings)
     if args.command == "requeue":
         return _cmd_requeue(args, settings)
+    if args.command == "metrics":
+        return _cmd_metrics(args, settings)
     parser.error(f"unknown command: {args.command}")
     return EXIT_CONFIG
 

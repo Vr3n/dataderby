@@ -1,0 +1,571 @@
+#!/usr/bin/env python3
+"""Deterministic V1 production evals with audit metrics and implicit-state detection.
+
+Run with:
+    uv run python scripts/eval_v1.py --out C:/Users/Viren/AppData/Local/Temp/opencode/v1_eval
+
+The script creates fresh SQLite/DuckDB databases under ``--out`` (or a temp
+directory), runs lifecycle, identity, analytics and metrics checks, and writes
+``eval_report.json``. It exits non-zero if any eval fails.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+from dataderby.analytics import AnalyticsStore
+from dataderby.identity import IdentityResolver, IdentityReviewStatus, SourceSystem
+from dataderby.metrics import ESSENTIAL_RUN_METRIC_KEYS, collect_essential_run_metrics
+from dataderby.models import (
+    MatchPayload,
+    PlayerMatchStat,
+    PlayerSeasonStatRow,
+    PlayerSeasonSummaryRow,
+    StandingsPayload,
+    StandingsRow,
+    TeamSeasonStatRow,
+)
+from dataderby.ops import OpsStore
+from dataderby.pipeline import DirectoryFetcher, run_due
+from dataderby.settings import Settings
+from dataderby.statecharts import (
+    ImplicitMatchJobSubstate,
+    MatchJobState,
+    detect_implicit_match_job_states,
+    detect_unexpected_match_job_transitions,
+)
+from dataderby.timeutil import to_iso
+
+NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+
+
+@dataclass(frozen=True)
+class EvalCheck:
+    """One named eval check and its audit detail."""
+
+    name: str
+    passed: bool
+    detail: str
+
+
+def standings_payload() -> StandingsPayload:
+    return StandingsPayload(
+        schema_version=1,
+        whoscored_competition_id=1,
+        whoscored_season_id=2,
+        snapshot_date=date(2026, 12, 23),
+        rows=[
+            StandingsRow(
+                whoscored_team_id=team,
+                team_name=f"Team {team}",
+                rank=team,
+                points=40 - team,
+                played=16,
+                won=10,
+                drawn=3,
+                lost=3,
+                goals_for=30,
+                goals_against=12,
+                goal_difference=18,
+                form="wwdwlw",
+            )
+            for team in range(1, 11)
+        ],
+    )
+
+
+def run_lifecycle_scenario(ops: OpsStore) -> list[EvalCheck]:
+    checks: list[EvalCheck] = []
+    past_iso = to_iso(NOW - timedelta(hours=2))
+
+    ops.enqueue(101, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW)
+    ops.mark_fetched(101, raw_path="bronze/101.gz", raw_sha256="a" * 64, now=NOW)
+    ops.mark_parsed(101, now=NOW)
+
+    ops.enqueue(102, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW)
+    ops.mark_retry(102, next_check_at=NOW + timedelta(hours=1), error_code="http_503", now=NOW)
+
+    ops.enqueue(103, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW)
+    ops.mark_fetched(103, raw_path="bronze/103.gz", raw_sha256="c" * 64, now=NOW)
+    ops.fail_parse(103, error_code="parse_failed", now=NOW)
+
+    ops.enqueue(105, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW)
+    ops.mark_match_timeout(105, now=NOW)
+
+    ops.enqueue(104, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW)
+    ops.mark_fetched(104, raw_path="bronze/104.gz", raw_sha256="d" * 64, now=NOW)
+    ops.retry_parse(
+        104,
+        next_check_at=NOW + timedelta(minutes=30),
+        error_code="parse_error",
+        now=NOW,
+    )
+
+    ops.enqueue(106, to_iso(NOW + timedelta(hours=3)), now=NOW)
+
+    ops.enqueue(108, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW)
+
+    ops.enqueue(107, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW + timedelta(minutes=10))
+
+    ops.enqueue(111, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW + timedelta(minutes=10))
+    ops.mark_failed(111, error_code="blocked_403", now=NOW + timedelta(minutes=10))
+
+    ops.enqueue(110, past_iso, now=NOW)
+    ops.claim_next_due(now=NOW + timedelta(minutes=10))
+    ops.mark_fetched(
+        110,
+        raw_path="bronze/110.gz",
+        raw_sha256="e" * 64,
+        now=NOW + timedelta(minutes=10),
+    )
+
+    ops.enqueue(109, past_iso, now=NOW)
+
+    events = ops.list_events()
+    unexpected = detect_unexpected_match_job_transitions(events)
+    checks.append(
+        EvalCheck(
+            name="statechart_declared_edges_only",
+            passed=not unexpected,
+            detail=f"unexpected_transitions={unexpected}",
+        )
+    )
+
+    report = detect_implicit_match_job_states(
+        ops.list_jobs(),
+        events,
+        now=NOW + timedelta(minutes=11),
+        stale_lease_minutes=10,
+    )
+    by_match = {
+        observation.whoscored_match_id: observation.implicit_substate
+        for observation in report.observations
+    }
+    expected_states = {
+        101: ImplicitMatchJobSubstate.PARSED_COMPLETE,
+        102: ImplicitMatchJobSubstate.PENDING_SCHEDULED_FUTURE,
+        103: ImplicitMatchJobSubstate.FAILED_AFTER_PARSE_ATTEMPTS,
+        104: ImplicitMatchJobSubstate.FETCHED_PARSE_RETRY_SCHEDULED,
+        105: ImplicitMatchJobSubstate.FAILED_MATCH_TIMEOUT,
+        106: ImplicitMatchJobSubstate.PENDING_SCHEDULED_FUTURE,
+        107: ImplicitMatchJobSubstate.IN_PROGRESS_ACTIVE_LEASE,
+        108: ImplicitMatchJobSubstate.IN_PROGRESS_STALE_LEASE,
+        109: ImplicitMatchJobSubstate.PENDING_DUE,
+        110: ImplicitMatchJobSubstate.FETCHED_READY_TO_PARSE,
+        111: ImplicitMatchJobSubstate.FAILED_AFTER_FETCH_ATTEMPTS,
+    }
+    checks.append(
+        EvalCheck(
+            name="implicit_statechart_detected",
+            passed=by_match == expected_states and report.has_implicit_substates,
+            detail=f"implicit_substate_counts={report.implicit_substate_counts}",
+        )
+    )
+    checks.append(
+        EvalCheck(
+            name="declared_statechart_explicit",
+            passed=report.declared_states == tuple(state.value for state in MatchJobState),
+            detail=f"declared_states={report.declared_states}",
+        )
+    )
+    return checks
+
+
+def run_identity_scenario(analytics: AnalyticsStore) -> tuple[list[EvalCheck], IdentityResolver]:
+    resolver = IdentityResolver(analytics)
+    checks: list[EvalCheck] = []
+    team_source = resolver.resolve_or_create_team_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_team_id=42,
+        canonical_team_name="Arsenal",
+        now=NOW,
+    )
+    team_repeat = resolver.resolve_or_create_team_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_team_id=42,
+        canonical_team_name="Arsenal",
+        now=NOW,
+    )
+    team_other_source = resolver.resolve_or_create_team_identity(
+        source_system=SourceSystem.FOTMOB,
+        source_team_id=42,
+        canonical_team_name="Arsenal",
+        now=NOW,
+    )
+    checks.append(
+        EvalCheck(
+            name="team_identity_multi_source_and_idempotent",
+            passed=(
+                team_source.source_was_created
+                and not team_repeat.source_was_created
+                and team_other_source.dataderby_team_id != team_source.dataderby_team_id
+            ),
+            detail=(
+                f"whoscored_internal={team_source.dataderby_team_id}, "
+                f"fotmob_internal={team_other_source.dataderby_team_id}"
+            ),
+        )
+    )
+
+    first = resolver.resolve_or_create_player_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_player_id=366116,
+        source_team_id=31,
+        display_name="Iliman Ndiaye",
+        now=NOW,
+    )
+    duplicate_team = resolver.resolve_or_create_player_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_player_id=366116,
+        source_team_id=167,
+        display_name="Iliman Ndiaye",
+        now=NOW,
+    )
+    repeat = resolver.resolve_or_create_player_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_player_id=366116,
+        source_team_id=31,
+        display_name="Iliman Ndiaye",
+        now=NOW,
+    )
+    identity_metrics = resolver.collect_identity_metrics()
+    checks.append(
+        EvalCheck(
+            name="duplicate_source_player_id_flagged_for_review",
+            passed=(
+                first.review_status == IdentityReviewStatus.RESOLVED
+                and duplicate_team.review_status == IdentityReviewStatus.NEEDS_REVIEW
+                and repeat.review_status == IdentityReviewStatus.NEEDS_REVIEW
+                and first.dataderby_player_id != duplicate_team.dataderby_player_id
+                and not repeat.source_was_created
+                and repeat.dataderby_player_id == first.dataderby_player_id
+                and identity_metrics.duplicate_source_player_id_group_count == 1
+                and identity_metrics.player_mappings_needing_review_count == 2
+            ),
+            detail=f"identity_metrics={identity_metrics}",
+        )
+    )
+    return checks, resolver
+
+
+def run_analytics_scenario(
+    analytics: AnalyticsStore, resolver: IdentityResolver
+) -> list[EvalCheck]:
+    checks: list[EvalCheck] = []
+    match = MatchPayload(
+        schema_version=1,
+        whoscored_match_id=1983694,
+        players=[
+            PlayerMatchStat(
+                whoscored_player_id=422685,
+                whoscored_team_id=10260,
+                player_name="Bruno Fernandes",
+                shots=5,
+                xg=0.8,
+                xa=0.4,
+            ),
+            PlayerMatchStat(
+                whoscored_player_id=400497,
+                whoscored_team_id=9825,
+                player_name="Second Player",
+                shots=0,
+            ),
+        ],
+    )
+    first = analytics.upsert_match(match, raw_sha256="a" * 64, now=NOW)
+    second = analytics.upsert_match(match, raw_sha256="a" * 64, now=NOW)
+    match_rows = analytics.connection.execute(
+        "SELECT whoscored_team_id, dataderby_team_id, dataderby_player_id "
+        "FROM player_match_stats ORDER BY whoscored_team_id"
+    ).fetchall()
+    checks.append(
+        EvalCheck(
+            name="match_upsert_internal_ids_and_team_qualified_pk",
+            passed=(
+                first.player_rows == 2
+                and second.player_rows == 2
+                and len(match_rows) == 2
+                and match_rows[0][1] != match_rows[1][1]
+                and match_rows[0][2] != match_rows[1][2]
+                and all(row[1] is not None and row[2] is not None for row in match_rows)
+            ),
+            detail=f"rows={match_rows}",
+        )
+    )
+
+    standings = analytics.upsert_standings(standings_payload(), raw_sha256="b" * 64, now=NOW)
+    standing_ids = analytics.connection.execute(
+        "SELECT COUNT(*) FROM standings_snapshots WHERE dataderby_team_id IS NOT NULL"
+    ).fetchone()
+    checks.append(
+        EvalCheck(
+            name="standings_upsert_resolves_internal_team_ids",
+            passed=standings.standings_rows == 10
+            and standing_ids is not None
+            and standing_ids[0] == 10,
+            detail=f"standings_rows={standings.standings_rows}, resolved_ids={standing_ids}",
+        )
+    )
+
+    team_rows = [
+        TeamSeasonStatRow(
+            whoscored_team_id=team_id,
+            team_name=f"Team {team_id}",
+            matches_played=16,
+            xg=30.0 + team_id,
+            xg_per_match=2.0,
+        )
+        for team_id in (1, 2)
+    ]
+    team_count = analytics.upsert_team_season_stats(
+        snapshot_date=date(2026, 12, 23),
+        stage_id=25544,
+        field="Overall",
+        filter_key="against=0&incPens=1",
+        named_state="all_for",
+        rows=team_rows,
+        raw_sha256="c" * 64,
+        now=NOW,
+    )
+    xg_rows = [
+        PlayerSeasonStatRow(
+            whoscored_player_id=366116,
+            whoscored_team_id=team_id,
+            player_name="Iliman Ndiaye",
+            team_name=f"Team {team_id}",
+            position="Forward",
+            matches_played=2,
+            minutes_played=180,
+            xg=0.5,
+            xg_per90=0.25,
+        )
+        for team_id in (31, 167)
+    ]
+    xg_count = analytics.upsert_player_season_stats(
+        snapshot_date=date(2026, 12, 23),
+        stage_id=25544,
+        field="Overall",
+        filter_key="against=0&incPens=1",
+        named_state="all",
+        rows=xg_rows,
+        raw_sha256="d" * 64,
+        now=NOW,
+    )
+    summary_rows = [
+        PlayerSeasonSummaryRow(
+            whoscored_player_id=400496,
+            whoscored_team_id=team_id,
+            player_name="Daniel Muñoz",
+            team_name=f"Team {team_id}",
+            position="Defender",
+            apps=14,
+            mins_played=1116,
+            goals=0,
+            assists=0,
+            yellow_cards=0,
+            red_cards=0,
+            rating=6.8,
+            ranking=101,
+            shots_per_game=0.2,
+            pass_success=80.0,
+            aerial_won_per_game=1.0,
+        )
+        for team_id in (174, 162)
+    ]
+    summary_count = analytics.upsert_player_season_summary(
+        snapshot_date=date(2026, 12, 23),
+        stage_id=25544,
+        field="Overall",
+        rows=summary_rows,
+        raw_sha256="e" * 64,
+        now=NOW,
+    )
+    checks.append(
+        EvalCheck(
+            name="season_tables_team_qualified_and_internal_ids",
+            passed=(
+                team_count == 2
+                and xg_count == 2
+                and summary_count == 2
+                and analytics.row_count("player_season_stats") == 2
+                and analytics.row_count("player_season_summary") == 2
+            ),
+            detail=(
+                f"team={team_count}, player_xg={xg_count}, summary={summary_count}, "
+                f"db_counts={{player_season_stats:{analytics.row_count('player_season_stats')}, "
+                f"player_season_summary:{analytics.row_count('player_season_summary')}}}"
+            ),
+        )
+    )
+    checks.append(
+        EvalCheck(
+            name="identity_internal_ids_are_populated",
+            passed=all(row[1] is not None and row[2] is not None for row in match_rows)
+            and resolver.collect_identity_metrics().internal_player_count >= 2,
+            detail=f"identity_metrics={resolver.collect_identity_metrics()}",
+        )
+    )
+    return checks
+
+
+def run_worker_metrics_scenario(out_dir: Path) -> EvalCheck:
+    settings = Settings(data_dir=out_dir / "worker_run")
+    inbox = out_dir / "worker_inbox"
+    inbox.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": 1,
+        "whoscored_match_id": 900,
+        "players": [
+            {
+                "whoscored_player_id": 700,
+                "whoscored_team_id": 70,
+                "player_name": "Worker Eval Player",
+                "shots": 2,
+                "xg": 0.2,
+            }
+        ],
+    }
+    (inbox / "900.json").write_text(json.dumps(payload), encoding="utf-8")
+    ops = OpsStore(settings.ops_db)
+    analytics = AnalyticsStore(settings.analytics_db)
+    try:
+        ops.enqueue(900, to_iso(NOW - timedelta(hours=2)), now=NOW)
+        outcomes = run_due(
+            ops,
+            analytics,
+            settings,
+            DirectoryFetcher(inbox),
+            now=NOW,
+            run_id="eval-worker-run",
+        )
+        metrics_path = settings.run_metrics_path("eval-worker-run")
+        written = json.loads(metrics_path.read_text(encoding="utf-8"))
+        passed = (
+            [outcome.action for outcome in outcomes] == ["parsed"]
+            and metrics_path.exists()
+            and set(written) == set(ESSENTIAL_RUN_METRIC_KEYS)
+            and written["run_id"] == "eval-worker-run"
+            and written["match_jobs_total"] == 1
+            and written["match_jobs_by_explicit_state"] == {"parsed": 1}
+            and written["player_match_rows"] == 1
+            and written["unexpected_transition_counts"] == {}
+        )
+        return EvalCheck(
+            name="worker_run_emits_essential_metrics_artifact",
+            passed=passed,
+            detail=f"metrics_path={metrics_path}, run_id={written.get('run_id')}",
+        )
+    finally:
+        analytics.close()
+        ops.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path(r"C:\Users\Viren\AppData\Local\Temp\opencode\v1_eval"),
+    )
+    args = parser.parse_args(argv)
+    out_dir = args.out.expanduser().resolve()
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    ops = OpsStore(out_dir / "ops.sqlite3")
+    analytics = AnalyticsStore(out_dir / "analytics.duckdb")
+    try:
+        checks = run_lifecycle_scenario(ops)
+        identity_checks, resolver = run_identity_scenario(analytics)
+        checks.extend(identity_checks)
+        checks.extend(run_analytics_scenario(analytics, resolver))
+        metrics = collect_essential_run_metrics(
+            ops=ops,
+            analytics=analytics,
+            now=NOW + timedelta(minutes=11),
+            stale_lease_minutes=10,
+            run_id="eval-v1",
+        )
+        metric_payload = metrics.to_dict()
+        expected_jobs_by_state = {
+            "failed": 3,
+            "fetched": 2,
+            "in_progress": 2,
+            "parsed": 1,
+            "pending": 3,
+        }
+        checks.append(
+            EvalCheck(
+                name="essential_run_metrics_complete",
+                passed=(
+                    set(metric_payload) == set(ESSENTIAL_RUN_METRIC_KEYS)
+                    and metrics.run_id == "eval-v1"
+                    and metrics.match_jobs_total == 11
+                    and metrics.match_jobs_by_explicit_state == expected_jobs_by_state
+                    and metrics.match_job_events_total == 30
+                    and metrics.match_retry_attempts_total == 1
+                    and metrics.match_parse_attempts_total == 2
+                    and metrics.unexpected_transition_counts == {}
+                    and metrics.internal_team_count == 18
+                    and metrics.internal_player_count == 6
+                    and metrics.team_source_key_count == 18
+                    and metrics.player_source_key_count == 6
+                    and metrics.player_mappings_needing_review_count == 4
+                    and metrics.duplicate_source_player_id_group_count == 2
+                    and metrics.player_match_rows == 2
+                    and metrics.standings_rows == 10
+                    and metrics.team_season_rows == 2
+                    and metrics.player_season_rows == 2
+                    and metrics.player_season_summary_rows == 2
+                ),
+                detail=json.dumps(metric_payload, sort_keys=True, default=str),
+            )
+        )
+        checks.append(run_worker_metrics_scenario(out_dir))
+        implicit_report = detect_implicit_match_job_states(
+            ops.list_jobs(),
+            ops.list_events(),
+            now=NOW + timedelta(minutes=11),
+            stale_lease_minutes=10,
+        )
+        report = {
+            "eval_schema_version": "1",
+            "run_at_utc": to_iso(NOW),
+            "all_passed": all(check.passed for check in checks),
+            "checks": [
+                {"name": check.name, "passed": check.passed, "detail": check.detail}
+                for check in checks
+            ],
+            "essential_metrics": metric_payload,
+            "implicit_statechart": implicit_report.to_dict(),
+        }
+        report_path = out_dir / "eval_report.json"
+        report_path.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8"
+        )
+    finally:
+        analytics.close()
+        ops.close()
+
+    for check in checks:
+        print(f"{'PASS' if check.passed else 'FAIL'} {check.name}: {check.detail}")
+    print(f"all_passed={report['all_passed']} report={report_path}")
+    return 0 if report["all_passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
