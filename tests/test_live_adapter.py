@@ -26,6 +26,7 @@ from dataderby.ops import OpsStore
 from dataderby.pipeline import FetchResult, process_one
 from dataderby.settings import Settings
 from dataderby.timeutil import to_iso
+from dataderby.whoscored_match import parse_live_match_page
 from dataderby.whoscored_parse import (
     MatchCentreDataError,
     extract_match_centre_data,
@@ -43,41 +44,112 @@ def _match_data(*, status_code: int = 6, extra_minute: int = 103) -> dict[str, A
         "periodCode": 7 if status_code == 6 else 3,
         "maxPeriod": 2,
         "ftScore": "2 : 1",
+        "htScore": "1 : 0",
         "elapsed": "FT" if status_code == 6 else "45",
         "expandedMaxMinute": extra_minute,
         "maxMinute": extra_minute,
+        "startDate": "2026-12-21",
+        "startTime": "2026-12-21T20:00:00",
+        "attendance": 40000,
+        "venueName": "Stamford Bridge",
+        "referee": {"officialId": 99, "name": "Referee One"},
         "home": {
             "teamId": 15,
             "name": "Chelsea",
+            "managerName": "Home Manager",
+            "formations": [{"formationName": "4-2-3-1"}],
             "players": [
                 {
                     "playerId": 102248,
                     "name": "Keeper {odd} name",
+                    "shirtNo": 1,
+                    "position": "GK",
+                    "isFirstEleven": True,
                     "stats": {"passesTotal": {"1": 5}},
                 },
                 {
                     "playerId": 102249,
                     "name": "Shooter",
-                    "stats": {"shotsTotal": {"1": 2, "45": 1}},
+                    "shirtNo": 9,
+                    "position": "FW",
+                    "isFirstEleven": True,
+                    "stats": {
+                        "shotsTotal": {"1": 2, "45": 1},
+                        "shotsOnTarget": {"1": 2, "45": 1},
+                        "passesTotal": {"1": 10},
+                        "passesAccurate": {"1": 8},
+                        "passesKey": {"1": 2},
+                        "possession": {"1": 4},
+                    },
                 },
             ],
         },
         "away": {
             "teamId": 4,
             "name": "Aston Villa",
+            "managerName": "Away Manager",
+            "formations": [{"formationName": "4-4-2"}],
             "players": [
                 {
                     "playerId": 200001,
                     "name": "Away One",
-                    "stats": {"shotsTotal": {"10": 1}},
+                    "shirtNo": 10,
+                    "position": "MF",
+                    "isFirstEleven": True,
+                    "stats": {
+                        "shotsTotal": {"10": 1},
+                        "tacklesTotal": {"10": 4},
+                        "tackleSuccessful": {"10": 3},
+                    },
                 },
                 {
                     "playerId": 200002,
                     "name": "Away Bench",
+                    "shirtNo": 20,
+                    "position": "FW",
                     "stats": {},
                 },
             ],
         },
+        "events": [
+            {
+                "id": 101,
+                "eventId": 1,
+                "minute": 10,
+                "expandedMinute": 10,
+                "second": 0,
+                "teamId": 15,
+                "playerId": 102249,
+                "relatedPlayerId": 102248,
+                "type": {"displayName": "Goal"},
+                "outcomeType": {"displayName": "Successful"},
+                "isGoal": True,
+                "isShot": True,
+                "x": 0.8,
+                "y": 0.4,
+            },
+            {
+                "id": 102,
+                "eventId": 2,
+                "minute": 12,
+                "expandedMinute": 12,
+                "second": 0,
+                "teamId": 4,
+                "playerId": 200001,
+                "type": {"displayName": "Card"},
+                "cardType": {"displayName": "Yellow"},
+            },
+            {
+                "id": 103,
+                "eventId": 3,
+                "minute": 60,
+                "expandedMinute": 60,
+                "second": 0,
+                "teamId": 4,
+                "playerId": 200002,
+                "type": {"displayName": "SubstitutionOn"},
+            },
+        ],
     }
 
 
@@ -144,6 +216,36 @@ def test_parse_live_match_html_maps_players_and_rejects_unfinished() -> None:
     status = parse_match_status(_match_data(status_code=3, extra_minute=95))
     assert not status.is_finished
     assert status.extra_minutes == 5
+
+    rich = parse_live_match_page(_match_html(), expected_match_id=1983703)
+    assert rich.details.home_team_name == "Chelsea"
+    assert rich.details.away_team_name == "Aston Villa"
+    assert rich.details.ft_score == "2 : 1"
+    assert rich.details.kickoff_utc == "2026-12-21T20:00:00Z"
+    assert rich.details.venue_name == "Stamford Bridge"
+    assert rich.details.whoscored_referee_id == 99
+    assert rich.details.home_formation == "4-2-3-1"
+    assert len(rich.events) == 3
+    goal_event = rich.events[0]
+    assert goal_event.event_type == "Goal"
+    assert goal_event.is_goal is True
+    assert goal_event.whoscored_player_id == 102249
+    assert goal_event.related_whoscored_player_id == 102248
+    stats_by_id = {line.whoscored_player_id: line for line in rich.player_stats}
+    shooter = stats_by_id[102249]
+    assert shooter.goals == 1
+    assert shooter.minutes_played == 90
+    assert shooter.appeared is True
+    assert shooter.additive_stats["shots_total"] == 3
+    assert shooter.additive_stats["shots_on_target"] == 3
+    assert shooter.additive_stats["passes_total"] == 10
+    assert shooter.additive_stats["passes_accurate"] == 8
+    assert shooter.ratio_stats["pass_success_pct"] == 80.0
+    assert shooter.possession_count == 4
+    assert stats_by_id[102248].assists == 1
+    assert stats_by_id[200001].yellow_cards == 1
+    assert stats_by_id[200002].minutes_played == 30
+    assert stats_by_id[200002].is_starter is False
 
 
 def test_parse_live_match_html_rejects_duplicate_player_ids() -> None:
@@ -289,6 +391,22 @@ def test_pipeline_lands_live_html_gzip_and_resumes_parse_without_refetch(
             "SELECT shots FROM player_match_stats WHERE whoscored_player_id = 102249"
         ).fetchone()
         assert shots is not None and shots[0] == 3
+        assert analytics.row_count("match_details") == 1
+        assert analytics.row_count("match_events") == 3
+        assert analytics.row_count("player_match_centre_stats") == 4
+        details_row = analytics.connection.execute(
+            "SELECT home_team_name, away_team_name, venue_name FROM match_details"
+        ).fetchone()
+        assert details_row == ("Chelsea", "Aston Villa", "Stamford Bridge")
+        event_row = analytics.connection.execute(
+            "SELECT event_type, is_goal FROM match_events WHERE whoscored_event_id = 101"
+        ).fetchone()
+        assert event_row == ("Goal", True)
+        wide_row = analytics.connection.execute(
+            "SELECT goals, assists, passes_total, pass_success_pct, shots_total "
+            "FROM player_match_centre_stats WHERE whoscored_player_id = 102249"
+        ).fetchone()
+        assert wide_row == (1, 0, 10, 80.0, 3)
 
         # Crash after Bronze landing: a fetched job must parse raw HTML, not refetch.
         ops.enqueue(1983704, to_iso(NOW - timedelta(hours=2)), now=NOW)
@@ -323,6 +441,9 @@ def test_pipeline_lands_live_html_gzip_and_resumes_parse_without_refetch(
         )
         assert resumed is not None and resumed.action == "parsed"
         assert analytics.row_count("player_match_stats") == 8
+        assert analytics.row_count("match_details") == 2
+        assert analytics.row_count("match_events") == 6
+        assert analytics.row_count("player_match_centre_stats") == 8
     finally:
         analytics.close()
         ops.close()

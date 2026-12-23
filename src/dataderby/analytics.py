@@ -19,6 +19,11 @@ from dataderby.models import (
     TeamSeasonStatRow,
 )
 from dataderby.timeutil import to_iso
+from dataderby.whoscored_match import (
+    ADDITIVE_STAT_COLUMNS,
+    RATIO_STAT_COLUMNS,
+    ParsedMatchCentre,
+)
 
 _SQL_ROOT = Path(__file__).resolve().parents[2] / "sql"
 _DEFAULT_SCHEMA = _SQL_ROOT / "002_duckdb_analytics.sql"
@@ -125,6 +130,99 @@ _PLAYER_SUMMARY_COLUMNS = (
     "shots_per_game",
     "pass_success",
     "aerial_won_per_game",
+    "raw_sha256",
+    "updated_at",
+)
+
+_WIDE_ADDITIVE_COLUMNS = tuple(
+    column for column in ADDITIVE_STAT_COLUMNS.values() if column != "shots_total"
+)
+
+_MATCH_DETAILS_COLUMNS = (
+    "source_system",
+    "whoscored_match_id",
+    "dataderby_home_team_id",
+    "whoscored_home_team_id",
+    "home_team_name",
+    "dataderby_away_team_id",
+    "whoscored_away_team_id",
+    "away_team_name",
+    "home_score",
+    "away_score",
+    "ft_score",
+    "ht_score",
+    "status_code",
+    "period_code",
+    "max_period",
+    "elapsed",
+    "start_date",
+    "start_time",
+    "kickoff_utc",
+    "attendance",
+    "venue_name",
+    "whoscored_referee_id",
+    "referee_name",
+    "home_manager",
+    "away_manager",
+    "home_formation",
+    "away_formation",
+    "raw_sha256",
+    "updated_at",
+)
+
+_MATCH_EVENT_COLUMNS = (
+    "source_system",
+    "whoscored_match_id",
+    "whoscored_event_id",
+    "whoscored_event_seq",
+    "minute",
+    "expanded_minute",
+    "period",
+    "period_name",
+    "second",
+    "whoscored_team_id",
+    "side",
+    "whoscored_player_id",
+    "related_whoscored_player_id",
+    "event_type",
+    "outcome_type",
+    "is_goal",
+    "is_shot",
+    "is_own_goal",
+    "card_type",
+    "x",
+    "y",
+    "end_x",
+    "end_y",
+    "qualifiers_json",
+)
+
+_PLAYER_MATCH_CENTRE_COLUMNS = (
+    "source_system",
+    "whoscored_match_id",
+    "whoscored_player_id",
+    "whoscored_team_id",
+    "dataderby_team_id",
+    "dataderby_player_id",
+    "side",
+    "player_name",
+    "shirt_no",
+    "position",
+    "is_starter",
+    "appeared",
+    "is_unused_bench",
+    "is_man_of_the_match",
+    "minutes_played",
+    "goals",
+    "assists",
+    "yellow_cards",
+    "red_cards",
+    "final_rating",
+    "rating_minute",
+    "possession_count",
+    "shots_total",
+    *_WIDE_ADDITIVE_COLUMNS,
+    *RATIO_STAT_COLUMNS.keys(),
     "raw_sha256",
     "updated_at",
 )
@@ -353,6 +451,185 @@ class AnalyticsStore:
             )
 
         return UpsertCounts(player_rows=len(player_rows), standings_rows=0)
+
+    def upsert_live_match(
+        self,
+        parsed: ParsedMatchCentre,
+        *,
+        raw_sha256: str,
+        now: datetime,
+    ) -> UpsertCounts:
+        """Persist concise + rich live match-centre rows in one transaction."""
+        from dataderby.identity import IdentityResolver, SourceSystem
+
+        with self.transaction():
+            counts = self.upsert_match(parsed.match_payload, raw_sha256=raw_sha256, now=now)
+            resolver = IdentityResolver(self)
+            details = parsed.details
+            home_team = resolver.resolve_or_create_team_identity(
+                source_system=SourceSystem.WHOSCORED,
+                source_team_id=details.whoscored_home_team_id,
+                canonical_team_name=details.home_team_name,
+                now=now,
+            )
+            away_team = resolver.resolve_or_create_team_identity(
+                source_system=SourceSystem.WHOSCORED,
+                source_team_id=details.whoscored_away_team_id,
+                canonical_team_name=details.away_team_name,
+                now=now,
+            )
+            self._replace_source_scoped_rows(
+                table="match_details",
+                columns=_MATCH_DETAILS_COLUMNS,
+                values=[
+                    (
+                        SOURCE_SYSTEM_WHOSCORED,
+                        details.whoscored_match_id,
+                        home_team.dataderby_team_id,
+                        details.whoscored_home_team_id,
+                        details.home_team_name,
+                        away_team.dataderby_team_id,
+                        details.whoscored_away_team_id,
+                        details.away_team_name,
+                        details.home_score,
+                        details.away_score,
+                        details.ft_score,
+                        details.ht_score,
+                        details.status_code,
+                        details.period_code,
+                        details.max_period,
+                        details.elapsed,
+                        details.start_date,
+                        details.start_time,
+                        details.kickoff_utc,
+                        details.attendance,
+                        details.venue_name,
+                        details.whoscored_referee_id,
+                        details.referee_name,
+                        details.home_manager,
+                        details.away_manager,
+                        details.home_formation,
+                        details.away_formation,
+                        raw_sha256,
+                        now,
+                    )
+                ],
+                delete_clause=(
+                    f"source_system = {sql_literal(SOURCE_SYSTEM_WHOSCORED)} "
+                    f"AND whoscored_match_id = {sql_literal(details.whoscored_match_id)}"
+                ),
+            )
+            event_rows: list[tuple[object, ...]] = [
+                (
+                    SOURCE_SYSTEM_WHOSCORED,
+                    event.whoscored_match_id,
+                    event.whoscored_event_id,
+                    event.whoscored_event_seq,
+                    event.minute,
+                    event.expanded_minute,
+                    event.period,
+                    event.period_name,
+                    event.second,
+                    event.whoscored_team_id,
+                    event.side,
+                    event.whoscored_player_id,
+                    event.related_whoscored_player_id,
+                    event.event_type,
+                    event.outcome_type,
+                    event.is_goal,
+                    event.is_shot,
+                    event.is_own_goal,
+                    event.card_type,
+                    event.x,
+                    event.y,
+                    event.end_x,
+                    event.end_y,
+                    event.qualifiers_json,
+                )
+                for event in parsed.events
+            ]
+            self._replace_source_scoped_rows(
+                table="match_events",
+                columns=_MATCH_EVENT_COLUMNS,
+                values=event_rows,
+                delete_clause=(
+                    f"source_system = {sql_literal(SOURCE_SYSTEM_WHOSCORED)} "
+                    f"AND whoscored_match_id = {sql_literal(details.whoscored_match_id)}"
+                ),
+            )
+            wide_rows: list[tuple[object, ...]] = []
+            for line in parsed.player_stats:
+                team_resolution = resolver.resolve_or_create_team_identity(
+                    source_system=SourceSystem.WHOSCORED,
+                    source_team_id=line.whoscored_team_id,
+                    canonical_team_name=None,
+                    now=now,
+                )
+                player_resolution = resolver.resolve_or_create_player_identity(
+                    source_system=SourceSystem.WHOSCORED,
+                    source_player_id=line.whoscored_player_id,
+                    source_team_id=line.whoscored_team_id,
+                    display_name=line.player_name,
+                    now=now,
+                )
+                wide_rows.append(
+                    (
+                        SOURCE_SYSTEM_WHOSCORED,
+                        line.whoscored_match_id,
+                        line.whoscored_player_id,
+                        line.whoscored_team_id,
+                        team_resolution.dataderby_team_id,
+                        player_resolution.dataderby_player_id,
+                        line.side,
+                        line.player_name,
+                        line.shirt_no,
+                        line.position,
+                        line.is_starter,
+                        line.appeared,
+                        line.is_unused_bench,
+                        line.is_man_of_the_match,
+                        line.minutes_played,
+                        line.goals,
+                        line.assists,
+                        line.yellow_cards,
+                        line.red_cards,
+                        line.final_rating,
+                        line.rating_minute,
+                        line.possession_count,
+                        line.shots_total,
+                        *(line.additive_stats[column] for column in _WIDE_ADDITIVE_COLUMNS),
+                        *(line.ratio_stats[column] for column in RATIO_STAT_COLUMNS),
+                        raw_sha256,
+                        now,
+                    )
+                )
+            self._replace_source_scoped_rows(
+                table="player_match_centre_stats",
+                columns=_PLAYER_MATCH_CENTRE_COLUMNS,
+                values=wide_rows,
+                delete_clause=(
+                    f"source_system = {sql_literal(SOURCE_SYSTEM_WHOSCORED)} "
+                    f"AND whoscored_match_id = {sql_literal(details.whoscored_match_id)}"
+                ),
+            )
+        return counts
+
+    def _replace_source_scoped_rows(
+        self,
+        *,
+        table: str,
+        columns: tuple[str, ...],
+        values: list[tuple[object, ...]],
+        delete_clause: str,
+    ) -> None:
+        """Replace all rows for one source-scoped slice inside a transaction."""
+        with self.transaction():
+            self._conn.execute(f"DELETE FROM {table} WHERE {delete_clause}")
+            if values:
+                quoted_columns = ", ".join(f'"{column}"' for column in columns)
+                self._conn.execute(
+                    f"INSERT INTO {table} ({quoted_columns}) VALUES {_values_sql(values)}"
+                )
 
     def upsert_standings(
         self,
@@ -686,6 +963,9 @@ class AnalyticsStore:
         """Return the row count of a known analytical table."""
         if table not in {
             "player_match_stats",
+            "match_details",
+            "match_events",
+            "player_match_centre_stats",
             "standings_snapshots",
             "team_season_stats",
             "player_season_stats",

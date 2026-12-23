@@ -10,7 +10,7 @@ dataderby/
   config/                                              (removed; runtime settings live in Settings)
   sql/
     001_sqlite_ops.sql                                 scrape_jobs + scrape_job_events
-    002_duckdb_analytics.sql                           player_match_stats + standings_snapshots
+    002_duckdb_analytics.sql                           identity, match facts, match details/events/wide stats, standings and season tables
   src/dataderby/
     settings.py                                        paths and retry policy
     timeutil.py                                        UTC formatting/parsing
@@ -21,6 +21,7 @@ dataderby/
     statecharts.py                                     declared lifecycle edges + implicit-substate observer
     metrics.py                                         EssentialRunMetrics contract + collector
     whoscored_parse.py                                 pure live match HTML + standings DOM parsers
+    whoscored_match.py                                 rich live match-centre parser: details, events, player stats
     whoscored_feeds.py                                 pure season-feed URL builders + JSON row parsers
     live_fetch.py                                      Patchright live fetcher, pacing, gate/retry classification
     analytics.py                                       DuckDB idempotent natural-key upserts + identity resolution
