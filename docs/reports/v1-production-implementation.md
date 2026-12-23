@@ -5,6 +5,7 @@
 **Decision:** `docs/adr/0002-multisource-identity-and-statecharts.md`
 **Statecharts:** `docs/design/v1-statecharts.md`
 **Branch:** `feat/v1-production`
+**HTML companion:** [v1-production-implementation.html](v1-production-implementation.html)
 
 ## Goal
 
