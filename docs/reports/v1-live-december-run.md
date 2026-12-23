@@ -91,7 +91,7 @@ Two offline tests pin the bootstrap path and gated-bootstrap rejection (`tests/t
 | Event IDs are not unique alone | 9 cross-half event-id collisions in 115,100 rows | Keep composite key; document that downstream joins use `(match_id, event_id, event_seq)` |
 | Identity review queue has no UI/CLI | 16 `needs_review` mappings / 8 duplicate source IDs after season feeds | Add `identity-review` command to resolve or split flagged mappings; keep them out of blind joins until then |
 | xG is absent from match-centre rows | 0 non-null xG/XA in 3,089 `player_match_stats` rows | Join season xG feeds for xG; treat match xG as unavailable |
-| Headless browser is gated | Probe with `headless=True` returned Cloudflare 403 ("Attention Required! / captcha"); headed Edge returned 200 | Keep headed Edge in runtime config; alert on 403/429 and gate markers instead of silently retrying forever |
+| Provider returns 403/429 or a gate challenge | Gate detection stops capture and reports the error; add alerting for repeated gate responses |
 | Snapshot season coverage is minimal | Captured `Overall` / `all` / default filter only; 1 of 9 team xG states in this run | Document state matrix; schedule the remaining `Home`/`Away` and `incPens`/`against` slices |
 | No scheduler or alerting yet | Manual CLI invocations; run receipts exist but nothing pages on `pending`/`failed`/gate errors | Ops layer: run history view, health check, cron/Task Scheduler runbook |
 
@@ -128,7 +128,7 @@ $ uv run python -X utf8 scripts/eval_v1.py --out C:\Users\Viren\AppData\Local\Te
 | Duplicate event IDs from provider | Composite primary key includes `event_seq`; downstream joins must include it |
 | Own goals skew team aggregates | Flip beneficiary side when `is_own_goal`; add parity check against `ft_score` |
 | Ambiguous player IDs across teams | Identity resolver flags `needs_review` (16 live mappings) instead of merging |
-| Headless detection blocks capture | Runtime uses headed Edge; monitor 403/429/gate markers |
+| Provider returns 403/429 or a gate challenge | Production uses headed Edge; gate detection stops and reports instead of looping |
 | Silent missing feeds | Pending checkpoints + low `team_season_rows` show up in metrics receipt; add alert threshold |
 
 ## Reviewer checklist
