@@ -8,11 +8,14 @@ import duckdb
 import pytest
 
 from dataderby.analytics import AnalyticsStore, sql_literal
+from dataderby.identity import IdentityResolver, SourceSystem
 from dataderby.models import (
     MatchPayload,
     PlayerMatchStat,
+    PlayerSeasonStatRow,
     StandingsPayload,
     StandingsRow,
+    TeamSeasonStatRow,
 )
 from dataderby.ops import OpsStore
 
@@ -191,7 +194,7 @@ def test_sql_literal_escapes_and_validates() -> None:
     assert sql_literal(3) == "3"
     assert sql_literal("O'Neil") == "'O''Neil'"
     assert sql_literal(date(2026, 12, 22)) == "DATE '2026-12-22'"
-    assert sql_literal(NOW) == "TIMESTAMPTZ '2026-12-22T12:00:00Z'"
+    assert sql_literal(NOW) == "'2026-12-22T12:00:00Z'"
     with pytest.raises(ValueError):
         sql_literal(float("nan"))
     with pytest.raises(TypeError):
@@ -201,3 +204,196 @@ def test_sql_literal_escapes_and_validates() -> None:
 def test_row_count_rejects_unknown_table(analytics: AnalyticsStore) -> None:
     with pytest.raises(ValueError):
         analytics.row_count("not_a_table")
+
+
+def test_timestamp_columns_are_readable_text_round_trip(analytics: AnalyticsStore) -> None:
+    analytics.upsert_match(_match(), raw_sha256="a" * 64, now=NOW)
+    analytics.upsert_standings(_standings(), raw_sha256="b" * 64, now=NOW)
+    match_row = analytics.connection.execute("SELECT * FROM player_match_stats").fetchone()
+    assert match_row is not None
+    assert "2026-12-22T12:00:00Z" in match_row
+    dim_team_row = analytics.connection.execute("SELECT * FROM dim_team ORDER BY 1").fetchone()
+    assert dim_team_row is not None
+    assert "2026-12-22T12:00:00Z" in dim_team_row
+    source_row = analytics.connection.execute("SELECT * FROM player_source_key").fetchone()
+    assert source_row is not None
+    assert "2026-12-22T12:00:00Z" in source_row
+
+
+def test_legacy_duckdb_schema_raises_actionable_error_and_creates_no_partial_tables(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "legacy.duckdb"
+    raw_connection = duckdb.connect(str(path))
+    raw_connection.execute("CREATE TABLE standings_snapshots (whoscored_competition_id BIGINT)")
+    raw_connection.close()
+    with pytest.raises(RuntimeError, match="legacy pre-V1 analytics database schema"):
+        AnalyticsStore(path)
+    check_connection = duckdb.connect(str(path))
+    try:
+        tables = {
+            str(row[0])
+            for row in check_connection.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+            ).fetchall()
+        }
+    finally:
+        check_connection.close()
+    assert "dim_team" not in tables
+
+
+def test_identity_writes_roll_back_with_failed_match_and_season_upserts(
+    analytics: AnalyticsStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing_values_sql(_rows: list[tuple[object, ...]]) -> str:
+        raise RuntimeError("simulated fact insert failure")
+
+    monkeypatch.setattr("dataderby.analytics._values_sql", failing_values_sql)
+    conflicting_match = MatchPayload(
+        schema_version=1,
+        whoscored_match_id=999,
+        players=[
+            PlayerMatchStat(
+                whoscored_player_id=55,
+                whoscored_team_id=4,
+                player_name="Duplicate Row",
+                shots=1,
+            ),
+            PlayerMatchStat(
+                whoscored_player_id=55,
+                whoscored_team_id=4,
+                player_name="Duplicate Row",
+                shots=2,
+            ),
+        ],
+    )
+    with pytest.raises(RuntimeError, match="simulated fact insert failure"):
+        analytics.upsert_match(conflicting_match, raw_sha256="0" * 64, now=NOW)
+    for table in ("dim_team", "dim_player", "team_source_key", "player_source_key"):
+        assert analytics.row_count(table) == 0
+    assert analytics.row_count("player_match_stats") == 0
+
+    conflicting_rows = [
+        PlayerSeasonStatRow(
+            whoscored_player_id=77,
+            whoscored_team_id=9,
+            player_name="Duplicate Row",
+            team_name="Team 9",
+            position="Forward",
+            matches_played=1,
+            minutes_played=90,
+            xg=0.1,
+            xg_per90=0.1,
+        ),
+        PlayerSeasonStatRow(
+            whoscored_player_id=77,
+            whoscored_team_id=9,
+            player_name="Duplicate Row",
+            team_name="Team 9",
+            position="Forward",
+            matches_played=1,
+            minutes_played=90,
+            xg=0.2,
+            xg_per90=0.2,
+        ),
+    ]
+    with pytest.raises(RuntimeError, match="simulated fact insert failure"):
+        analytics.upsert_player_season_stats(
+            snapshot_date=date(2026, 12, 22),
+            stage_id=25544,
+            field="Overall",
+            filter_key="against=0&incPens=1",
+            named_state="all",
+            rows=conflicting_rows,
+            raw_sha256="1" * 64,
+            now=NOW,
+        )
+    for table in ("dim_team", "dim_player", "team_source_key", "player_source_key"):
+        assert analytics.row_count(table) == 0
+    assert analytics.row_count("player_season_stats") == 0
+
+
+def test_canonical_names_are_enriched_after_placeholder_creation(
+    analytics: AnalyticsStore,
+) -> None:
+    resolver = IdentityResolver(analytics)
+    team = resolver.resolve_or_create_team_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_team_id=4,
+        canonical_team_name=None,
+        now=NOW,
+    )
+    team_name = analytics.connection.execute(
+        "SELECT canonical_name FROM dim_team WHERE dataderby_team_id = ?",
+        [team.dataderby_team_id],
+    ).fetchone()
+    assert team_name is not None and team_name[0] == "whoscored:team:4"
+    resolver.resolve_or_create_team_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_team_id=4,
+        canonical_team_name="Real Team",
+        now=NOW,
+    )
+    team_name = analytics.connection.execute(
+        "SELECT canonical_name FROM dim_team WHERE dataderby_team_id = ?",
+        [team.dataderby_team_id],
+    ).fetchone()
+    assert team_name is not None and team_name[0] == "Real Team"
+
+    player = resolver.resolve_or_create_player_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_player_id=99,
+        source_team_id=4,
+        display_name=None,
+        now=NOW,
+    )
+    resolver.resolve_or_create_player_identity(
+        source_system=SourceSystem.WHOSCORED,
+        source_player_id=99,
+        source_team_id=4,
+        display_name="Real Player",
+        now=NOW,
+    )
+    player_row = analytics.connection.execute(
+        "SELECT canonical_name FROM dim_player WHERE dataderby_player_id = ?",
+        [player.dataderby_player_id],
+    ).fetchone()
+    assert player_row is not None and player_row[0] == "Real Player"
+    mapping_row = analytics.connection.execute(
+        "SELECT display_name FROM player_source_key WHERE source_player_id = 99"
+    ).fetchone()
+    assert mapping_row is not None and mapping_row[0] == "Real Player"
+
+
+def test_empty_season_slice_clears_previously_written_rows(analytics: AnalyticsStore) -> None:
+    analytics.upsert_team_season_stats(
+        snapshot_date=date(2026, 12, 22),
+        stage_id=25544,
+        field="Overall",
+        filter_key="against=0&incPens=1",
+        named_state="all_for",
+        rows=[
+            TeamSeasonStatRow(
+                whoscored_team_id=1,
+                team_name="Team 1",
+                matches_played=16,
+                xg=30.0,
+                xg_per_match=1.9,
+            )
+        ],
+        raw_sha256="a" * 64,
+        now=NOW,
+    )
+    assert analytics.row_count("team_season_stats") == 1
+    inserted = analytics.upsert_team_season_stats(
+        snapshot_date=date(2026, 12, 22),
+        stage_id=25544,
+        field="Overall",
+        filter_key="against=0&incPens=1",
+        named_state="all_for",
+        rows=[],
+        raw_sha256="b" * 64,
+        now=NOW,
+    )
+    assert inserted == 0
+    assert analytics.row_count("team_season_stats") == 0

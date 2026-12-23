@@ -52,6 +52,18 @@ class Settings(BaseModel):
         return self.data_dir / ".worker.lock"
 
     @property
+    def run_metrics_dir(self) -> Path:
+        """Directory holding one essential-metrics JSON artifact per worker run."""
+        return self.data_dir / "runs"
+
+    def run_metrics_path(self, run_id: str) -> Path:
+        """Return the metrics artifact path for one safe run id."""
+        allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+        if not run_id or any(character not in allowed for character in run_id):
+            raise ValueError(f"invalid run_id: {run_id!r}")
+        return self.run_metrics_dir / f"{run_id}.json"
+
+    @property
     def initial_post_match_offset_minutes(self) -> int:
         """Wall-clock offset from kickoff to the first post-match scrape."""
         return self.full_time_minutes + self.half_time_minutes + self.post_match_buffer_minutes

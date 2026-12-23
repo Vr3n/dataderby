@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import sqlite3
+import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from pydantic import ValidationError
 
 from dataderby.analytics import AnalyticsStore
 from dataderby.bronze import land_raw, read_raw, resolve_raw_path, validate_payload_bytes
+from dataderby.metrics import collect_essential_run_metrics
 from dataderby.models import MatchPayload
 from dataderby.ops import Job, OpsStore
 from dataderby.settings import Settings
@@ -470,6 +472,11 @@ def process_one(
     )
 
 
+def new_run_id(now: datetime) -> str:
+    """Build a filename-safe unique run id from a UTC timestamp."""
+    return f"run-{now:%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:8]}"
+
+
 def run_due(
     ops: OpsStore,
     analytics: AnalyticsStore,
@@ -478,21 +485,38 @@ def run_due(
     *,
     now: datetime | None = None,
     max_jobs: int | None = None,
+    run_id: str | None = None,
 ) -> Sequence[ProcessOutcome]:
-    """Acquire the worker lock, reset stale leases, then process due jobs."""
+    """Acquire the worker lock, process due jobs and persist run metrics."""
     current = now or utc_now()
+    resolved_run_id = run_id or new_run_id(current)
     with worker_lock(settings.worker_lock_path):
-        ops.reset_stale_leases(now=current, stale_after_minutes=settings.stale_lease_minutes)
-        outcomes: list[ProcessOutcome] = []
-        while max_jobs is None or len(outcomes) < max_jobs:
-            outcome = process_one(
-                ops,
-                analytics,
-                settings,
-                fetcher,
+        try:
+            ops.reset_stale_leases(now=current, stale_after_minutes=settings.stale_lease_minutes)
+            outcomes: list[ProcessOutcome] = []
+            while max_jobs is None or len(outcomes) < max_jobs:
+                outcome = process_one(
+                    ops,
+                    analytics,
+                    settings,
+                    fetcher,
+                    now=current,
+                )
+                if outcome is None:
+                    break
+                outcomes.append(outcome)
+            return outcomes
+        finally:
+            metrics = collect_essential_run_metrics(
+                ops=ops,
+                analytics=analytics,
                 now=current,
+                stale_lease_minutes=settings.stale_lease_minutes,
+                run_id=resolved_run_id,
             )
-            if outcome is None:
-                break
-            outcomes.append(outcome)
-        return outcomes
+            metrics_path = settings.run_metrics_path(resolved_run_id)
+            metrics_path.parent.mkdir(parents=True, exist_ok=True)
+            metrics_path.write_text(
+                json.dumps(metrics.to_dict(), indent=2, sort_keys=True, ensure_ascii=False),
+                encoding="utf-8",
+            )

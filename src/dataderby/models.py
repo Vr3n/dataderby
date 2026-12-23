@@ -14,7 +14,7 @@ class PlayerMatchStat(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     whoscored_player_id: int
-    whoscored_team_id: int | None = None
+    whoscored_team_id: int
     player_name: str | None = None
     shots: int | None = None
     xg: float | None = None
@@ -29,6 +29,57 @@ class MatchPayload(BaseModel):
     schema_version: Literal[1]
     whoscored_match_id: int
     players: list[PlayerMatchStat] = Field(min_length=1)
+
+
+class TeamSeasonStatRow(BaseModel):
+    """One team's xG row for a season-stat snapshot slice."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    whoscored_team_id: int
+    team_name: str | None = None
+    matches_played: int
+    xg: float
+    xg_per_match: float
+
+
+class PlayerSeasonStatRow(BaseModel):
+    """One player's xG row for a season-stat snapshot slice."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    whoscored_player_id: int
+    whoscored_team_id: int
+    player_name: str | None = None
+    team_name: str | None = None
+    position: str | None = None
+    matches_played: int
+    minutes_played: int
+    xg: float
+    xg_per90: float
+
+
+class PlayerSeasonSummaryRow(BaseModel):
+    """One player's Summary row for a season-stat snapshot slice."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    whoscored_player_id: int
+    whoscored_team_id: int
+    player_name: str | None = None
+    team_name: str | None = None
+    position: str | None = None
+    apps: int
+    mins_played: int
+    goals: int
+    assists: int
+    yellow_cards: int
+    red_cards: int
+    rating: float | None = None
+    ranking: int | None = None
+    shots_per_game: float | None = None
+    pass_success: float | None = None
+    aerial_won_per_game: float | None = None
 
 
 class StandingsRow(BaseModel):

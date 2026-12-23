@@ -5,8 +5,17 @@ architecture is [`plans/WhoScored V1 Architecture Specification.html`](plans/Who
 applied as **Architecture A**: one worker, local Bronze files, SQLite WAL for
 operational state, DuckDB for analytics.
 
-> **Review status (2026-12-22):** **Phase 0 hardening is complete** (77 tests
-> green; see [`docs/reports/v1-phase0-hardening.md`](docs/reports/v1-phase0-hardening.md)).
+> **Review status (2026-12-23):** **V1 production core is implemented on
+> `feat/v1-production` and awaiting review** (94 tests green; see
+> [`docs/reports/v1-production-implementation.md`](docs/reports/v1-production-implementation.md)).
+> It adds multi-source team/player identity keys, explicit and implicit
+> lifecycle statecharts ([design](docs/design/v1-statecharts.md),
+> [ADR 0002](docs/adr/0002-multisource-identity-and-statecharts.md)), one
+> essential metrics contract persisted as `data/runs/<run_id>.json` on every
+> worker run (`dataderby process`, `dataderby metrics --json`), and a
+> deterministic eval lever (`scripts/eval_v1.py`, 11/11 checks). **Phase 0
+> hardening is complete** (77 tests at the time; see
+> [`docs/reports/v1-phase0-hardening.md`](docs/reports/v1-phase0-hardening.md)).
 > The offline core now enforces strict contracts, failure classification,
 > post-commit safety, requeue, UTC/path independence, post-match extra-time
 > scheduling, standings decoupling, and a single-writer lock. The live
@@ -40,13 +49,26 @@ operational state, DuckDB for analytics.
 |---|---|---|
 | Operational state | `data/ops.sqlite3` (SQLite WAL) | `scrape_jobs` (one row per match) and append-only `scrape_job_events` |
 | Bronze | `data/bronze/whoscored/match_id=<id>/<utc>.json` | immutable raw payloads written via `.tmp` → `fsync` → `os.replace` |
-| Analytics | `data/analytics.duckdb` (DuckDB) | `player_match_stats`, `standings_snapshots`, `v_latest_standings` |
+| Analytics | `data/analytics.duckdb` (DuckDB) | `player_match_stats`, `standings_snapshots`, `v_latest_standings`, team/player season tables, and identity dimensions/bridge tables |
 
-The state machine is `pending → in_progress → fetched → parsed`, with
-`pending` retries/defers and terminal `failed`. The crash-safe rule is:
+The explicit match-job state machine is `pending → in_progress → fetched → parsed`,
+with `pending` retries/defers and terminal `failed`; allowed edges live in
+`src/dataderby/statecharts.py`. Timing-based phases (scheduled future, stale
+lease, parse retry, timeout) are detected as implicit substates after runs
+rather than stored as new SQL statuses. The crash-safe rule is:
 **commit the idempotent DuckDB upsert before marking SQLite `parsed`**. A
 restart that sees `fetched` re-parses the verified raw file instead of
 re-fetching the source.
+
+Inspect the essential run metrics contract (22 fields: jobs by state,
+transitions, unexpected edges, implicit substates, identity coverage, fact row
+counts). Every `dataderby process` run also writes
+`data/runs/<run_id>.json`:
+
+```powershell
+uv run dataderby --data-dir .\data metrics --json
+uv run python scripts/eval_v1.py --out C:\Users\Viren\AppData\Local\Temp\opencode\v1_eval
+```
 
 ## Quick start
 
