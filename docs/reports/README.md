@@ -23,7 +23,7 @@
 | [`v1-live-4match-run.html`](v1-live-4match-run.html) | Wide technical-book live-run book: animated flow, searchable 159-player match centre, rendered-DOM standings, player/team tables, request ledger, live surprises and fixes |
 | [`v1-live-fixes-viability.md`](v1-live-fixes-viability.md) | Senior lock-in review: team-qualified player-season PKs, rendered-DOM standings capture, partial team xG policy, event key/null-player rules, ledger canonicalization and production scope gate |
 | [`v1-production-implementation.md`](v1-production-implementation.md) | V1 production core: multi-source team/player identity, explicit and implicit statecharts, 22-field per-run metrics artifact, 11-check deterministic eval lever and 94-test matrix |
-| [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, nine-act evolution timeline, visuals, plain-English glossary, 27 interview Q&A cards, red flags and how to keep the book updated |
+| [`project-evolution.html`](project-evolution.html) | Living documentary / interview-prep book: wide technical-book layout, ten-act evolution timeline with animated Act 9 visuals and Act 10 eval dashboard, plain-English glossary, 27 interview Q&A cards, red flags and how to keep the book updated |
 | [`TEMPLATE.md`](TEMPLATE.md) | report template required by `AGENTS.md` |
 
 Pre-reset evidence lives in git history at commit `98c37b6` and in the

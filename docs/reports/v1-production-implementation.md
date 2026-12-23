@@ -38,7 +38,7 @@ findings were fixed and pinned with new tests before this report was updated.
 | `tests/test_analytics.py` | Timestamp read round-trip, legacy-schema guard, match/season rollback atomicity, canonical enrichment, empty season slice | Pins the high/medium verifier fixes at store level |
 | `docs/design/v1-statecharts.md` | Mermaid charts, invariants, trigger validation, per-run metrics artifact, accurate eval counts | One source of truth for lifecycle behavior |
 | `docs/adr/0002-multisource-identity-and-statecharts.md` | Recorded key decisions, rejected alternatives and consequences | Prevents reverting to source-only keys, separate identity commits or hidden metrics |
-| `README.md`, `docs/reports/README.md`, `docs/design/project-structure.md`, `docs/reports/project-evolution.html` | Updated status, links, layout, nine-act story, glossary and 27 interview Q&A cards | Keeps the living book and indexes consistent with the implementation |
+| `README.md`, `docs/reports/README.md`, `docs/design/project-structure.md`, `docs/reports/project-evolution.html` | Updated status, links, layout, ten-act story with Feynman visuals and an eval dashboard, glossary and 27 interview Q&A cards | Keeps the living book and indexes consistent with the implementation |
 
 ## Identity model
 
