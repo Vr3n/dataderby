@@ -140,7 +140,7 @@ strong{font-weight:700}
 .ch-head .lede{margin:0;max-width:820px;font-size:17px;color:var(--muted)}
 .ch-facts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .act-1{--ch-color:var(--live)} .act-2{--ch-color:var(--sqlite)} .act-3{--ch-color:var(--bronze)} .act-4{--ch-color:var(--duck)}
-.act-5{--ch-color:var(--fotmob)} .act-6{--ch-color:var(--live)} .act-7{--ch-color:var(--bad)} .act-8{--ch-color:var(--good)} .act-9{--ch-color:var(--duck)} .act-10{--ch-color:var(--sofa)}
+.act-5{--ch-color:var(--fotmob)} .act-6{--ch-color:var(--live)} .act-7{--ch-color:var(--bad)} .act-8{--ch-color:var(--good)} .act-9{--ch-color:var(--duck)} .act-10{--ch-color:var(--sofa)} .act-11{--ch-color:var(--good)}
 .act-glossary{--ch-color:var(--info)} .act-interview{--ch-color:var(--sofa)} .act-living{--ch-color:var(--bronze)}
 .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -203,7 +203,7 @@ th{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter
 tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:right;font-family:var(--font-mono)}
 /* timeline */
-.timeline{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin-top:10px}
+.timeline{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:8px;margin-top:10px}
 .tl-step{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px;border-top:3px solid var(--ch-color,var(--live))}
 .tl-step .t{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
 .tl-step b{display:block;font-family:var(--font-serif);font-size:14px;margin:4px 0}
@@ -321,6 +321,13 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
 }
 /* act 10: evals dashboard, bars, use map */
 .act-10{--ch-color:var(--sofa)}
+.act-11{--ch-color:var(--good)}
+.act11-bars{display:grid;gap:8px;margin-top:12px}
+.act11-bar{display:grid;grid-template-columns:230px 1fr 86px;gap:10px;align-items:center;font-size:12.5px}
+.act11-track{height:16px;border-radius:999px;background:var(--paper-2);border:1px solid var(--line);overflow:hidden}
+.act11-fill{height:100%;border-radius:999px;background:var(--good)}
+.act11-fill.warn{background:var(--warn)}
+.act11-fill.bad{background:var(--bad)}
 .act10-feynman{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
 .act10-fcard{border:1px solid var(--line);border-radius:12px;background:var(--paper-2);padding:13px 14px;border-top:3px solid var(--sofa)}
 .act10-fcard:nth-child(2){border-top-color:var(--duck)}
@@ -492,6 +499,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <a href="#act-8"><span class="n">08</span><span>Viability &amp; lock-in</span></a>
         <a href="#act-9"><span class="n">09</span><span>V1 production core</span></a>
         <a href="#act-10"><span class="n">10</span><span>Evals &amp; proof</span></a>
+        <a href="#act-11"><span class="n">11</span><span>Live December run</span></a>
         <div class="grp">Reference</div>
         <a href="#glossary"><span class="n">G</span><span>Plain-English glossary</span></a>
         <a href="#interview"><span class="n">Q</span><span>Interview room</span></a>
@@ -509,18 +517,18 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           </div>
           <div class="hero-badges" aria-label="Status badges">
             <span class="tag live">● Live verified</span>
-            <span class="tag good">111 tests green</span>
-            <span class="tag bronze">16 Bronze gzip files</span>
+            <span class="tag good">142 tests green</span>
+            <span class="tag bronze">80 Bronze gzip files</span>
             <span class="tag duck">SQLite + DuckDB</span>
             <span class="tag live">V1 production core</span>
-            <span class="tag good">13/13 eval checks</span>
+            <span class="tag good">15/15 eval checks</span>
           </div>
         </div>
         <div class="hero-stats">
-          <div class="stat"><b>4</b><span>real EPL matches scraped</span></div>
-          <div class="stat"><b>16</b><span>explicit data requests · all 200</span></div>
-          <div class="stat"><b>6,207</b><span>match events stored</span></div>
-          <div class="stat"><b>2,040→180</b><span>season sweep calls · 91.18% fewer</span></div>
+          <div class="stat"><b>73</b><span>real EPL + La Liga matches parsed</span></div>
+          <div class="stat"><b>73/73</b><span>fetched to parsed · 0 retries or failures</span></div>
+          <div class="stat"><b>115,100</b><span>match events stored</span></div>
+          <div class="stat"><b>3,089</b><span>player match rows · 80 Bronze gzip files</span></div>
         </div>
         <div class="hero-grid">
           <div class="path-card">
@@ -537,7 +545,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <p class="small" style="margin-top:8px">Every claim below has a report, number, or frozen artifact behind it.</p>
           </div>
         </div>
-        <div class="timeline" aria-label="Ten-act evolution timeline">
+        <div class="timeline" aria-label="Eleven-act evolution timeline">
           <div class="tl-step" style="--ch-color:var(--live)"><span class="t">ACT 1</span><b>Reset</b><span>One PC, one worker, three stores.</span></div>
           <div class="tl-step" style="--ch-color:var(--sqlite)"><span class="t">ACT 2</span><b>Harden</b><span>Contracts, retries, crash safety.</span></div>
           <div class="tl-step" style="--ch-color:var(--bronze)"><span class="t">ACT 3</span><b>Probe</b><span>One page = all match data.</span></div>
@@ -547,7 +555,8 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <div class="tl-step" style="--ch-color:var(--bad)"><span class="t">ACT 7</span><b>Surprises</b><span>Five real bugs &amp; fixes.</span></div>
           <div class="tl-step" style="--ch-color:var(--good)"><span class="t">ACT 8</span><b>Lock in</b><span>Rerun, verify, ask sign-off.</span></div>
           <div class="tl-step" style="--ch-color:var(--duck)"><span class="t">ACT 9</span><b>V1 core</b><span>Identity, statecharts, metrics, evals.</span></div>
-          <div class="tl-step" style="--ch-color:var(--sofa)"><span class="t">ACT 10</span><b>Evals</b><span>13 checks · one JSON report.</span></div>
+          <div class="tl-step" style="--ch-color:var(--sofa)"><span class="t">ACT 10</span><b>Evals</b><span>15 checks · one JSON report.</span></div>
+          <div class="tl-step" style="--ch-color:var(--good)"><span class="t">ACT 11</span><b>Live December</b><span>73/73 matches; gaps visible.</span></div>
         </div>
       </section>
 
@@ -884,7 +893,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <h2>Make the invisible rules visible</h2>
             <p class="lede">Every V1 run now rests on three plain ideas. Keys keep sources apart, an observer names hidden waits without adding statuses, and one JSON receipt makes the run checkable.</p>
           </div>
-          <div class="ch-facts"><span class="tag good">111 tests green</span><span class="tag good">all_passed = true</span><span class="tag duck">13/13 eval checks</span><span class="tag bronze">ADR 0002</span></div>
+          <div class="ch-facts"><span class="tag good">142 tests green</span><span class="tag good">all_passed = true</span><span class="tag duck">15/15 eval checks</span><span class="tag bronze">ADR 0002</span></div>
         </header>
 
         <div class="act9-feynman">
@@ -956,14 +965,14 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
               </div>
             </div>
           </div>
-          <div class="act9-lever" role="img" aria-label="Worker run writes a JSON receipt; the eval lever creates fresh stores; the gate passes all 13 checks or exits non-zero.">
+          <div class="act9-lever" role="img" aria-label="Worker run writes a JSON receipt; the eval lever creates fresh stores; the gate passes all 15 checks or exits non-zero.">
             <div class="lever-step"><b>Worker run</b><span><code>run_due</code> writes receipt</span></div>
             <div class="lever-arrow"><i class="flow-line"></i></div>
             <div class="lever-step"><b>Eval lever</b><span><code>scripts/eval_v1.py</code> uses fresh stores</span></div>
             <div class="lever-arrow"><i class="flow-line"></i></div>
-            <div class="lever-step gate"><b>Gate</b><span>13/13 checks or non-zero exit</span></div>
+            <div class="lever-step gate"><b>Gate</b><span>15/15 checks or non-zero exit</span></div>
           </div>
-          <p class="act9-pull">The receipt makes a run inspectable without logs. The eval makes the same claims re-provable: <b>13/13 checks pass</b>, and <b>111 tests</b> cover rollback, timestamp reads, rejected legacy databases, canonical enrichment, triggers, implicit branches and live adapter replay.</p>
+          <p class="act9-pull">The receipt makes a run inspectable without logs. The eval makes the same claims re-provable: <b>15/15 checks pass</b>, and <b>142 tests</b> cover rollback, timestamp reads, rejected legacy databases, canonical enrichment, triggers, implicit branches and live adapter replay.</p>
         </article>
 
         <div class="act9-bottom">
@@ -986,7 +995,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <h2>Rehearse the whole run, then grade the receipt</h2>
             <p class="lede">Unit tests check each instrument. The V1 eval flies the whole plane in a simulator: fresh SQLite and DuckDB stores, no network, eleven checks and one JSON report.</p>
           </div>
-          <div class="ch-facts"><span class="tag good">13/13 checks</span><span class="tag good">all_passed = true</span><span class="tag duck">0 unexpected transitions</span><span class="tag bronze">eval_report.json</span></div>
+          <div class="ch-facts"><span class="tag good">15/15 checks</span><span class="tag good">all_passed = true</span><span class="tag duck">0 unexpected transitions</span><span class="tag bronze">eval_report.json</span></div>
         </header>
 
         <div class="act10-feynman">
@@ -1041,10 +1050,10 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
 
         <article class="act10-block">
           <div class="act10-head"><span class="act10-num">2</span><h3>Where the eval is used</h3></div>
-          <div class="act10-use-map" role="img" aria-label="The eval lever runs scripts/eval_v1.py with fresh stores and 13 checks to write eval_report.json. Regression tests in tests/test_v1_production.py pin the same contracts. Worker runtime writes data/runs/<run_id>.json and metrics --json. Review uses eval_report.json as evidence.">
-            <div class="use-node lever"><small>1 · LEVER</small><b>scripts/eval_v1.py</b><span>fresh stores → 13 checks → <code>eval_report.json</code></span></div>
+          <div class="act10-use-map" role="img" aria-label="The eval lever runs scripts/eval_v1.py with fresh stores and 15 checks to write eval_report.json. Regression tests in tests/test_v1_production.py pin the same contracts. Worker runtime writes data/runs/<run_id>.json and metrics --json. Review uses eval_report.json as evidence.">
+            <div class="use-node lever"><small>1 · LEVER</small><b>scripts/eval_v1.py</b><span>fresh stores → 15 checks → <code>eval_report.json</code></span></div>
             <div class="use-arrow"><i class="flow-line"></i></div>
-            <div class="use-node tests"><small>2 · REGRESSION</small><b>tests/test_v1_production.py</b><span>pytest pins contracts + structure gates: 111 tests green</span></div>
+            <div class="use-node tests"><small>2 · REGRESSION</small><b>tests/test_v1_production.py</b><span>pytest pins contracts + structure gates: 142 tests green</span></div>
             <div class="use-arrow"><i class="flow-line"></i></div>
             <div class="use-node worker"><small>3 · RUNTIME</small><b>run_due / metrics</b><span>writes <code>data/runs/&lt;run_id&gt;.json</code> and <code>metrics --json</code></span></div>
             <div class="use-arrow"><i class="flow-line"></i></div>
@@ -1054,11 +1063,11 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         </article>
 
         <article class="act10-block">
-          <div class="act10-head"><span class="act10-num">3</span><h3>The eval dashboard: 13/13 checks, zero surprises</h3></div>
+          <div class="act10-head"><span class="act10-num">3</span><h3>The eval dashboard: 15/15 checks, zero surprises</h3></div>
           <div class="act10-dashboard">
             <div class="act10-score">
               <div class="score-ring" style="--p:100" role="img" aria-label="13 of 13 eval checks passed">
-                <div><b>13/13</b><span>checks pass</span></div>
+                <div><b>15/15</b><span>checks pass</span></div>
               </div>
               <div class="score-legend">
                 <span><i class="dot good"></i> contract checks passed</span>
@@ -1110,13 +1119,13 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
               </div>
             </div>
             <div class="act10-chart">
-              <h4>13 checks, grouped by requirement</h4>
+              <h4>15 checks, grouped by requirement</h4>
               <div class="act10-check-grid">
                 <div class="check-group"><b>Statechart · 3</b><span>declared edges only</span><span>implicit detected</span><span>declared states</span></div>
                 <div class="check-group"><b>Identity · 2</b><span>multi-source teams</span><span>duplicate review</span></div>
                 <div class="check-group"><b>Analytics · 4</b><span>match internal IDs</span><span>standings IDs</span><span>season rows</span><span>identity populated</span></div>
                 <div class="check-group"><b>Metrics · 2</b><span>exact contract</span><span>worker artifact</span></div>
-                <div class="check-group"><b>Live adapter · 2</b><span>match HTML + gzip replay</span><span>standings DOM + priority</span></div>
+                <div class="check-group"><b>Live + capture · 4</b><span>match HTML + gzip replay</span><span>standings DOM + priority</span><span>standings capture Bronze</span><span>season feed checkpoint resume</span></div>
               </div>
             </div>
           </div>
@@ -1139,11 +1148,55 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         </div>
       </section>
 
+      <section class="chapter act-11" id="act-11" data-reveal>
+        <header class="ch-head">
+          <div>
+            <p class="kicker">Act 11 · Live December run</p>
+            <h2>73 real matches, zero silent failures</h2>
+            <p class="lede">The December 2026 run exercised every finished Premier League and La Liga match, plus standings and season feeds. The match path ran clean; the gaps appeared where providers are messiest.</p>
+          </div>
+          <div class="ch-facts"><span class="tag good">73/73 parsed</span><span class="tag good">0 unexpected transitions</span><span class="tag warn">1 feed pending</span><span class="tag warn">16 identity reviews</span></div>
+        </header>
+        <div class="grid-3">
+          <div class="panel tint-live"><span class="tag live">Match run</span><h3>73/73 parsed once</h3><ul><li>40 EPL + 33 La Liga for 2026-12.</li><li>1 fetch per match, 0 retries, 0 failures.</li><li>73 Bronze match HTML gzip files.</li></ul></div>
+          <div class="panel tint-bronze"><span class="tag bronze">Facts stored</span><h3>Complete match coverage</h3><ul><li>73 details rows; all FT, 0 null venue/referee/attendance.</li><li>3,089 player rows in both concise and centre tables.</li><li>115,100 events; 1,606 starters = 73 × 22.</li></ul></div>
+          <div class="panel tint-duck"><span class="tag duck">Capture</span><h3>Standings + season feeds</h3><ul><li>40 standings rows / 40 teams (20 EPL, 20 La Liga).</li><li>821 player-xG rows, 987 summary rows.</li><li>20 EPL team-xG rows; La Liga team xG stayed pending.</li></ul></div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="kicker">Reliability scorecard</div>
+          <h3 style="margin:4px 0 8px">What passed live vs what still needs operations</h3>
+          <div class="act11-bars">
+            <div class="act11-bar"><span>Matches fetched → parsed</span><div class="act11-track"><div class="act11-fill" style="width:100%"></div></div><b>73/73</b></div>
+            <div class="act11-bar"><span>Match rows mapped to IDs</span><div class="act11-track"><div class="act11-fill" style="width:100%"></div></div><b>3,089/3,089</b></div>
+            <div class="act11-bar"><span>Season feeds done</span><div class="act11-track"><div class="act11-fill warn" style="width:83%"></div></div><b>5/6</b></div>
+            <div class="act11-bar"><span>Identity mappings resolved</span><div class="act11-track"><div class="act11-fill warn" style="width:98.5%"></div></div><b>1,064/1,080</b></div>
+            <div class="act11-bar"><span>Live capture retry automation</span><div class="act11-track"><div class="act11-fill bad" style="width:0%"></div></div><b>manual</b></div>
+          </div>
+        </div>
+        <table style="margin-top:14px">
+          <thead><tr><th>Finding from live data</th><th>Evidence</th><th>Production consequence</th></tr></thead>
+          <tbody>
+            <tr><td>Feed fetch from blank page</td><td>Page.evaluate TypeError: Failed to fetch; fixed with same-origin bootstrap</td><td>Captures now start from a WhoScored document and wrap browser errors cleanly</td></tr>
+            <tr><td>HTTP 200 soft-404 on team xG</td><td>La Liga team_xg returned an HTML error page; checkpoint stayed pending, no Bronze written</td><td>Gate detection protected DuckDB; add automatic retry/backoff and alerts</td></tr>
+            <tr><td>Own-goal attribution</td><td>233 total goals match, 8 matches differ per side, 8 own-goal events</td><td>Derived team-goal rule must flip side for own goals</td></tr>
+            <tr><td>Event IDs reused across halves</td><td>9 duplicate (match, event_id) groups with distinct event_seq and details</td><td>Composite PK preserves all rows; downstream joins need match + event + seq</td></tr>
+            <tr><td>No match-centre xG</td><td>0/3,089 rows have xG or xA; shots present on 1,103</td><td>Use season player-xG feeds; treat null match xG as unavailable</td></tr>
+            <tr><td>Identity review queue wakes up</td><td>0 → 16 needs_review mappings (8 duplicate source IDs) after season feeds</td><td>Resolver flags instead of merging; review CLI is next</td></tr>
+            <tr><td>Metrics field is misleading</td><td>match_parse_attempts_total = 0 while 73 parsed</td><td>Counter measures parse-retry events only; rename or add explicit parsed/failed counts</td></tr>
+          </tbody>
+        </table>
+        <div class="act10-bottom" style="margin-top:14px">
+          <div class="callout good"><strong>Run it yourself</strong><code>uv run dataderby --data-dir data\live-december-2026 metrics --json</code> · <a href="v1-live-december-run.md">live December report</a></div>
+          <div class="panel"><h3>What to say in an interview</h3><ul><li><b>Situation:</b> prove the pipeline on every finished December match in two leagues.</li><li><b>Action:</b> discovered 73 matches, ran the live worker once, captured standings and five of six feeds, audited DuckDB and Bronze.</li><li><b>Lesson:</b> a failed feed must fail visibly and leave data unchanged; gate detection and Bronze checkpoints did that, while retry automation and identity review remain operational work.</li></ul></div>
+        </div>
+      </section>
+
       <section class="chapter act-glossary" id="glossary" data-reveal>
         <header class="ch-head">
           <div><p class="kicker">Reference · plain English</p><h2>No jargon without a translation</h2><p class="lede">Say these in simple words when an interviewer asks “what does that mean?”</p></div>
         </header>
         <div class="glossary">
+          <div class="term"><b>Soft-404</b><span>HTTP 200 whose body is an error page. Gate-marker detection catches it before Bronze or DuckDB is written.</span></div>
           <div class="term"><b>Bronze</b><span>Raw downloaded bytes, gzipped and hashed. The replayable source of truth.</span></div>
           <div class="term"><b>SQLite WAL</b><span>Small operational database: job state + append-only event history. WAL = safe concurrent reads/writes.</span></div>
           <div class="term"><b>DuckDB</b><span>Columnar analytics database for querying players, events, standings and season stats.</span></div>
@@ -1170,7 +1223,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
       <section class="chapter act-interview" id="interview" data-reveal>
         <header class="ch-head">
           <div><p class="kicker">Interview room</p><h2>Explain it like an engineer, not a press release</h2><p class="lede">Short answers with numbers, one honest limitation, and a lesson. Expand a question to practise.</p></div>
-          <div class="ch-facts"><span class="tag sofa">27 Q&amp;A cards</span><span class="tag">90-second pitch</span></div>
+          <div class="ch-facts"><span class="tag sofa">28 Q&amp;A cards</span><span class="tag">90-second pitch</span></div>
         </header>
         <div class="pitch">
           <h3>The 90-second pitch</h3>
@@ -1186,7 +1239,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <input class="qa-search" id="qaSearch" type="search" placeholder="Search questions or keywords (e.g. crash, PK, FotMob, robots)…" aria-label="Search interview questions">
           <button class="ctrl" id="qaOpen" type="button">Expand all</button>
           <button class="ctrl" id="qaClose" type="button">Collapse all</button>
-          <span class="small" id="qaCount">27 questions</span>
+          <span class="small" id="qaCount">28 questions</span>
         </div>
 
         <div class="qa-group">
@@ -1288,7 +1341,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <div class="qa-group">
           <h3><span class="tag duck">G5</span> Testing &amp; evidence</h3>
           <details class="qa"><summary>How do you know the pipeline works?</summary><div class="a">
-            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li><li>Current eval: 13/13 checks pass, 0 unexpected transitions, 111 tests green.</li></ul>
+            <ul><li>Offline mock: 4 matches, 175 player rows, 6,007 events, 60/60 checkpoints, crash resume with 0 extra fetches.</li><li>Live run: 4 real EPL matches, 16/16 data requests HTTP 200, 159 player rows, 6,207 events, 16 Bronze gzip files.</li><li>Viability after fixes: <code>overall_viable = true</code>, 80 tests passing, ruff and mypy clean.</li><li>Current eval: 15/15 checks pass, 0 unexpected transitions, 142 tests green.</li></ul>
             <div class="push"><strong>If they push:</strong> "Show evidence" → frozen trace, SQLite/DuckDB, Bronze hashes, and validation scripts.</div>
             <div class="dont">Don't say "it's tested" without naming the levels: unit/contract, offline integration, frozen live verification.</div>
           </div></details>
@@ -1312,7 +1365,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         <div class="qa-group">
           <h3><span class="tag good">G6</span> Production readiness &amp; next steps</h3>
           <details class="qa"><summary>What is missing before this is production-ready?</summary><div class="a">
-            <ul><li>Move live fetching/parsing out of demo scripts into <code>src/dataderby</code> behind the existing Fetcher seam.</li><li>Get senior sign-off on ADR 0002 (multi-source keys, statecharts, metrics) and render the remaining live-fixes decisions.</li><li>Review the <code>needs_review</code> duplicate-player-ID mappings with an operator workflow and resolve team xG Home/Away parameters.</li><li>Run scheduler/runbook on one real matchday and monitor request/error metrics.</li></ul>
+            <ul><li>Live fetching/parsing already lives in <code>src/dataderby</code>; the December run parsed 73/73 matches.</li><li>Add retry/backoff plus alerting for pending season feed checkpoints (La Liga team xG soft-404) and an operator scheduler.</li><li>Resolve the 16 <code>needs_review</code> identity mappings with a review CLI and add the own-goal derived team-goals rule.</li><li>Implement provider fallback selection (<code>whoscored &gt; fotmob &gt; sofascore</code>) and the remaining season state presets.</li></ul>
             <div class="push"><strong>If they push:</strong> "What would you do first?" → write the ADR and move the adapter with tests; then one-stage acceptance run.</div>
             <div class="dont">Don't call the demo script "production code."</div>
           </div></details>
@@ -1334,6 +1387,15 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
         </div>
 
         <div class="qa-group">
+          <h3><span class="tag good">G6b</span> Live December run</h3>
+          <details class="qa"><summary>What did the December 2026 live run prove, and what broke?</summary><div class="a">
+            <ul><li>Discovered and parsed <b>73/73</b> finished Premier League + La Liga matches for 2026-12 (40 + 33): one fetch each, 0 retries, 0 failures, 0 unexpected transitions, 73 Bronze match HTML gzip files.</li><li>Stored 73 details rows, 3,089 player rows in concise and centre tables, and 115,100 events; 1,606 starters equals 73 x 22.</li><li>Captured 40 standings rows (20 + 20) and 5 of 6 season feeds: 821 player-xG rows and 987 summary rows. La Liga team xG returned an HTTP 200 HTML soft-404; gate detection rejected it, wrote no Bronze, and left its checkpoint <code>pending</code>.</li><li>The run exposed a real bug: feed fetch from <code>about:blank</code> failed CORS with "Failed to fetch"; fixed with source-origin bootstrap and clean error wrapping. It also exposed 16 identity <code>needs_review</code> mappings across 8 duplicate source player IDs after season feeds landed.</li><li>Re-running <code>process --live</code> processed 0 jobs, re-discovery enqueued 0, and a cached feed replay used Bronze with 0 extra fetches.</li></ul>
+            <div class="push"><strong>If they push:</strong> "What is still manual?" -> retry/backoff for soft-404 gates, scheduler/alerting, and the identity review queue.</div>
+            <div class="dont">Don't claim all six feeds succeeded: La Liga team xG stayed pending with no rows.</div>
+          </div></details>
+        </div>
+
+        <div class="qa-group">
           <h3><span class="tag duck">G7</span> V1 production core</h3>
           <details class="qa"><summary>Why add internal IDs when WhoScored works today?</summary><div class="a">
             <ul><li>Two sources can use the same numeric ID for different teams or players; source-only keys collide.</li><li>I kept provider IDs plus <code>source_system</code> on facts for provenance and replay, and added bridge tables that map source keys to stable <code>dataderby_team_id</code> and <code>dataderby_player_id</code> values.</li><li>Player source keys are team-qualified: <code>(source_system, source_player_id, source_team_id)</code>.</li><li>A repeated player ID on another team gets a distinct internal ID and flags every mapping in that group <code>needs_review</code>; rows stay preserved instead of merged or dropped. Identity and fact writes share one DuckDB transaction, so a failed write rolls back new identities.</li><li>Placeholder canonical names enrich when a later standings or season row supplies the real name; implementation bugs found by an independent verifier were fixed and pinned by tests.</li></ul>
@@ -1346,7 +1408,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
             <div class="dont">Don't claim implicit substates are stored transition states; they are derived after the run.</div>
           </div></details>
           <details class="qa"><summary>How do you know a run is healthy without reading logs?</summary><div class="a">
-            <ul><li>Every worker run has one 22-field <code>EssentialRunMetrics</code> contract: jobs by explicit state, observed and unexpected transitions, implicit substates, identity coverage and review flags, and fact row counts.</li><li><code>run_due</code> persists <code>data/runs/&lt;run_id&gt;.json</code> even on idle runs, and <code>dataderby process</code> prints the path. <code>dataderby metrics --json</code> prints the same contract on demand; <code>scripts/eval_v1.py</code> writes it into <code>eval_report.json</code> and exits non-zero if any check fails.</li><li>Current eval: 13/13 checks pass, 11 jobs, 30 events, 0 unexpected transitions, 111 tests green.</li></ul>
+            <ul><li>Every worker run has one 22-field <code>EssentialRunMetrics</code> contract: jobs by explicit state, observed and unexpected transitions, implicit substates, identity coverage and review flags, and fact row counts.</li><li><code>run_due</code> persists <code>data/runs/&lt;run_id&gt;.json</code> even on idle runs, and <code>dataderby process</code> prints the path. <code>dataderby metrics --json</code> prints the same contract on demand; <code>scripts/eval_v1.py</code> writes it into <code>eval_report.json</code> and exits non-zero if any check fails.</li><li>Current eval: 15/15 checks pass, 11 jobs, 30 events, 0 unexpected transitions, 142 tests green.</li></ul>
             <div class="push"><strong>If they push:</strong> "Why is that an eval lever?" → it creates fresh SQLite and DuckDB stores every run, so identity, lifecycle, analytics and metrics are re-proven deterministically instead of asserted from memory.</div>
             <div class="dont">Don't call it production monitoring; it is a deterministic local eval and operator metrics contract.</div>
           </div></details>
@@ -1413,7 +1475,7 @@ td.num,th.num{text-align:right;font-family:var(--font-mono)}
           <ul>
             <li><a href="v1-local-architecture.md">V1 local architecture</a> · <a href="v1-phase0-hardening.md">Phase 0 hardening</a> · <a href="v1-scraping-endpoint-matrix.md">Scraping endpoint matrix</a></li>
             <li><a href="v1-mock-run.md">Mock run</a> · <a href="v1-live-4match-run.md">Live 4-match run</a> · <a href="v1-live-fixes-viability.md">Fixes &amp; viability review</a></li>
-            <li><a href="v1-fotmob-research.md">FotMob research</a> · <a href="v1-sofascore-research.md">Sofascore research</a> · <a href="README.md">Report index</a></li>
+            <li><a href="v1-live-december-run.md">Live December 2026 run report</a> · <a href="v1-season-capture.md">Season capture report</a> · <a href="v1-fotmob-research.md">FotMob research</a> · <a href="v1-sofascore-research.md">Sofascore research</a> · <a href="README.md">Report index</a></li>
             <li><a href="v1-production-implementation.md">V1 production core report</a> · <a href="v1-production-implementation.html">visual report</a> · <a href="v1-live-adapter.md">live adapter report</a> · <a href="repository-structure-hygiene.md">structure hygiene</a> · <a href="../design/v1-statecharts.md">statechart design</a> · <a href="../adr/0002-multisource-identity-and-statecharts.md">ADR 0002</a></li>
           </ul>
         </div>

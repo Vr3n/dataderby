@@ -2,7 +2,7 @@
 
 | Script | Purpose |
 |---|---|
-| `eval_v1.py` | Deterministic 13-check V1 eval lever. Creates fresh SQLite/DuckDB stores under `--out`, exercises lifecycle, identity, analytics, metrics, worker artifact and live parser/replay contracts, and writes `eval_report.json`. Exits non-zero on any failed check. |
+| `eval_v1.py` | Deterministic 15-check V1 eval lever. Creates fresh SQLite/DuckDB stores under `--out`, exercises lifecycle, identity, analytics, metrics, worker artifact, live parser/replay and capture/checkpoint contracts, and writes `eval_report.json`. Exits non-zero on any failed check. |
 | `benchmark_phase0.py` | Repeatable synthetic 250-match benchmark; with `--production-duckdb <path>` copies the production DuckDB to a temp dir and replays its standings snapshots through the current contract. Never modifies the source DB. |
 
 The earlier demo scripts (`mock_phase1.py`, `live_phase1_run.py`) were removed

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import shutil
 import sys
@@ -22,6 +23,13 @@ from pathlib import Path
 
 from dataderby.analytics import AnalyticsStore
 from dataderby.bronze import resolve_raw_path
+from dataderby.capture import (
+    CaptureFetcher,
+    SeasonFeedRequest,
+    StandingsCaptureRequest,
+    capture_season_feed,
+    capture_standings,
+)
 from dataderby.identity import (
     PROVIDER_PRIORITY,
     IdentityResolver,
@@ -48,6 +56,7 @@ from dataderby.statecharts import (
     detect_unexpected_match_job_transitions,
 )
 from dataderby.timeutil import to_iso
+from dataderby.whoscored_feeds import build_team_stats_url
 from dataderby.whoscored_parse import parse_live_match_html, parse_live_standings_html
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
@@ -636,7 +645,7 @@ def run_live_match_parser_scenario(out_dir: Path) -> EvalCheck:
         ops.close()
 
 
-def run_live_standings_priority_scenario() -> EvalCheck:
+def _eval_standings_html() -> bytes:
     rows: list[str] = []
     for index in range(1, 11):
         rows.append(
@@ -648,12 +657,216 @@ def run_live_standings_priority_scenario() -> EvalCheck:
             f'<td class="form"><a class="form">W</a><a class="form">D</a>'
             f'<a class="form">L</a><a class="form">W</a><a class="form">W</a></td></tr>'
         )
-    raw = (
+    return (
         '<html><body><table id="standings-25544-grid">'
         "<thead><tr><th>Pos</th><th>Team</th><th>P</th></tr></thead>"
         f'<tbody id="standings-25544-content">{"".join(rows)}</tbody>'
         "</table></body></html>"
     ).encode()
+
+
+def _eval_team_xg_feed() -> bytes:
+    return json.dumps(
+        {
+            "teamTableStats": [
+                {
+                    "teamId": 101,
+                    "teamName": "Team 101",
+                    "matchesPlayed": 16,
+                    "xG": 30.5,
+                    "xGPerMatch": 1.90625,
+                },
+                {
+                    "teamId": 102,
+                    "teamName": "Team 102",
+                    "matchesPlayed": 16,
+                    "xG": 28.25,
+                    "xGPerMatch": 1.765625,
+                },
+            ]
+        }
+    ).encode("utf-8")
+
+
+class EvalCaptureFetcher:
+    """Scripted offline CaptureFetcher for deterministic capture evals."""
+
+    def __init__(
+        self,
+        *,
+        pages: dict[str, tuple[int | None, bytes]] | None = None,
+        feeds: dict[str, tuple[int | None, bytes]] | None = None,
+        forbidden: bool = False,
+    ) -> None:
+        self.pages = pages or {}
+        self.feeds = feeds or {}
+        self.forbidden = forbidden
+        self.page_calls: list[str] = []
+        self.feed_calls: list[str] = []
+
+    def capture_page_html(
+        self, url: str, *, dom_selector: str | None = None
+    ) -> tuple[int | None, bytes]:
+        self.page_calls.append(url)
+        if self.forbidden:
+            raise AssertionError(f"unexpected page fetch during Bronze resume: {url}")
+        _ = dom_selector
+        return self.pages[url]
+
+    def fetch_feed_bytes(self, url: str) -> tuple[int | None, bytes]:
+        self.feed_calls.append(url)
+        if self.forbidden:
+            raise AssertionError(f"unexpected feed fetch during Bronze resume: {url}")
+        return self.feeds[url]
+
+
+def run_standings_capture_scenario(out_dir: Path) -> EvalCheck:
+    settings = Settings(data_dir=out_dir / "standings_capture_run")
+    url = (
+        "https://www.whoscored.com/regions/252/tournaments/2/seasons/11141/"
+        "stages/25544/show/england-premier-league-2026-2027"
+    )
+    raw_html = _eval_standings_html()
+    fetcher: CaptureFetcher = EvalCaptureFetcher(pages={url: (200, raw_html)})
+    analytics = AnalyticsStore(settings.analytics_db)
+    try:
+        result = capture_standings(
+            settings=settings,
+            analytics=analytics,
+            fetcher=fetcher,
+            request=StandingsCaptureRequest(
+                url=url,
+                stage_id=25544,
+                competition_id=2,
+                season_id=11141,
+                snapshot_date=date(2026, 12, 23),
+            ),
+            now=NOW,
+        )
+        raw_file = resolve_raw_path(settings.data_dir, result.raw_path)
+        stored = raw_file.read_bytes() if raw_file.exists() else b""
+        decompressed = gzip.decompress(stored) if stored else b""
+        bronze_dir = settings.data_dir / "bronze"
+        bronze_files = sorted(bronze_dir.rglob("*.gz")) if bronze_dir.exists() else []
+        page_calls = fetcher.page_calls if isinstance(fetcher, EvalCaptureFetcher) else []
+        db_rows = analytics.row_count("standings_snapshots")
+        passed = (
+            result.standings_rows == 10
+            and result.table_id == "standings-25544-grid"
+            and db_rows == 10
+            and len(bronze_files) == 1
+            and raw_file.exists()
+            and raw_file.suffix == ".gz"
+            and decompressed == raw_html
+            and result.raw_sha256 == hashlib.sha256(stored).hexdigest()
+            and page_calls == [url]
+        )
+        return EvalCheck(
+            name="standings_capture_bronze_and_upsert",
+            passed=passed,
+            detail=(
+                f"rows={result.standings_rows}, db_rows={db_rows}, "
+                f"bronze={result.raw_path}, bronze_files={len(bronze_files)}, "
+                f"table={result.table_id}"
+            ),
+        )
+    finally:
+        analytics.close()
+
+
+def run_season_feed_capture_scenario(out_dir: Path) -> EvalCheck:
+    settings = Settings(data_dir=out_dir / "season_feed_capture_run")
+    feed_url = build_team_stats_url(
+        {"field": "Overall", "incPens": "true", "against": "false"},
+        stage_id=25544,
+    )
+    raw_feed = _eval_team_xg_feed()
+    request = SeasonFeedRequest(
+        stage_id=25544,
+        snapshot_date=date(2026, 12, 23),
+        feed_kind="team_xg",
+        field="Overall",
+        filter_key="against=0&incPens=1",
+        named_state="all",
+        url=feed_url,
+    )
+    ops = OpsStore(settings.ops_db)
+    ops.close()
+    analytics = AnalyticsStore(settings.analytics_db)
+    try:
+        first_fetcher: CaptureFetcher = EvalCaptureFetcher(feeds={feed_url: (200, raw_feed)})
+        first = capture_season_feed(
+            settings=settings,
+            analytics=analytics,
+            fetcher=first_fetcher,
+            request=request,
+            now=NOW,
+        )
+        raw_file = resolve_raw_path(settings.data_dir, first.raw_path)
+        stored = raw_file.read_bytes() if raw_file.exists() else b""
+        bronze_dir = settings.data_dir / "bronze"
+        bronze_files = sorted(bronze_dir.rglob("*.gz")) if bronze_dir.exists() else []
+        db_rows_first = analytics.row_count("team_season_stats")
+
+        replay_fetcher = EvalCaptureFetcher(forbidden=True)
+        replay_error = ""
+        replay = None
+        try:
+            replay = capture_season_feed(
+                settings=settings,
+                analytics=analytics,
+                fetcher=replay_fetcher,
+                request=request,
+                now=NOW + timedelta(minutes=5),
+            )
+        except AssertionError as exc:
+            replay_error = str(exc)
+
+        db_rows_after = analytics.row_count("team_season_stats")
+        bronze_after = sorted(bronze_dir.rglob("*.gz")) if bronze_dir.exists() else []
+        first_calls = (
+            first_fetcher.feed_calls if isinstance(first_fetcher, EvalCaptureFetcher) else []
+        )
+        passed = (
+            replay is not None
+            and first.rows_upserted == 2
+            and not first.resumed_from_bronze
+            and replay.rows_upserted == 2
+            and replay.resumed_from_bronze is True
+            and first_calls == [feed_url]
+            and replay_fetcher.feed_calls == []
+            and replay_fetcher.page_calls == []
+            and db_rows_first == 2
+            and db_rows_after == 2
+            and raw_file.exists()
+            and raw_file.suffix == ".gz"
+            and stored != b""
+            and gzip.decompress(stored) == raw_feed
+            and len(bronze_files) == 1
+            and len(bronze_after) == 1
+            and first.raw_sha256 == hashlib.sha256(stored).hexdigest()
+            and replay.raw_path == first.raw_path
+        )
+        return EvalCheck(
+            name="season_feed_checkpoint_resume",
+            passed=passed,
+            detail=(
+                f"first_rows={first.rows_upserted}, "
+                f"resumed={replay.resumed_from_bronze if replay else None}, "
+                f"replay_rows={replay.rows_upserted if replay else None}, "
+                f"feed_calls_first={len(first_calls)}, "
+                f"feed_calls_replay={len(replay_fetcher.feed_calls)}, "
+                f"db_rows_first={db_rows_first}, db_rows_after={db_rows_after}, "
+                f"bronze_files={len(bronze_files)}/{len(bronze_after)}, "
+                f"bronze={first.raw_path}, error={replay_error!r}"
+            ),
+        )
+    finally:
+        analytics.close()
+
+
+def run_live_standings_priority_scenario() -> EvalCheck:
+    raw = _eval_standings_html()
     result = parse_live_standings_html(
         raw,
         stage_id=25544,
@@ -748,6 +961,8 @@ def main(argv: list[str] | None = None) -> int:
         checks.append(run_worker_metrics_scenario(out_dir))
         checks.append(run_live_match_parser_scenario(out_dir))
         checks.append(run_live_standings_priority_scenario())
+        checks.append(run_standings_capture_scenario(out_dir))
+        checks.append(run_season_feed_capture_scenario(out_dir))
         implicit_report = detect_implicit_match_job_states(
             ops.list_jobs(),
             ops.list_events(),

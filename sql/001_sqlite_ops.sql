@@ -40,3 +40,33 @@ CREATE TABLE IF NOT EXISTS scrape_job_events (
 
 CREATE INDEX IF NOT EXISTS idx_scrape_job_events_match
     ON scrape_job_events (whoscored_match_id, event_id);
+
+CREATE TABLE IF NOT EXISTS season_feed_checkpoints (
+    snapshot_date TEXT NOT NULL,
+    stage_id INTEGER NOT NULL,
+    feed_kind TEXT NOT NULL
+        CHECK (feed_kind IN ('team_xg', 'player_xg', 'player_summary')),
+    field TEXT NOT NULL,
+    filter_key TEXT NOT NULL,
+    named_state TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'fetched', 'done')),
+    raw_path TEXT,
+    raw_sha256 TEXT,
+    rows_upserted INTEGER CHECK (rows_upserted IS NULL OR rows_upserted >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (
+        snapshot_date,
+        stage_id,
+        feed_kind,
+        field,
+        filter_key,
+        named_state
+    ),
+    CHECK (
+        status = 'pending'
+        OR (raw_path IS NOT NULL AND raw_sha256 IS NOT NULL)
+    ),
+    CHECK (status != 'done' OR rows_upserted IS NOT NULL)
+);
